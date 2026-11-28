@@ -34,7 +34,7 @@ export async function serveStoredFile(req: Request, storage: Storage, key: strin
     if (end - start + 1 > MAX_RANGE) {
       return new Response(inPieces(storage, key, start, end), {
         status: 206,
-        headers: { ...headers, "content-range": `bytes ${start}-${end}/${size}`, "content-length": String(end - start + 1) },
+        headers: { ...headers, "content-range": `bytes ${start}-${end}/${size}`, "content-length": String(end - start + 1), "x-file-size": String(end - start + 1) },
       });
     }
     // Only the bytes to be sent are read from storage.
@@ -48,9 +48,9 @@ export async function serveStoredFile(req: Request, storage: Storage, key: strin
   if (size <= MAX_RANGE) {
     const file = await storage.get(key).catch(() => null);
     if (!file) return Response.json({ error: "Not found" }, { status: 404 });
-    return new Response(Buffer.from(file.data), { headers: { ...headers, "content-length": String(file.data.length) } });
+    return new Response(Buffer.from(file.data), { headers: { ...headers, "content-length": String(file.data.length), "x-file-size": String(file.data.length) } });
   }
-  return new Response(inPieces(storage, key, 0, size - 1), { headers: { ...headers, "content-length": String(size) } });
+  return new Response(inPieces(storage, key, 0, size - 1), { headers: { ...headers, "content-length": String(size), "x-file-size": String(size) } });
 }
 
 /** Bytes start..end (inclusive) of a stored file, read MAX_RANGE bytes at a time as the receiver takes them. */

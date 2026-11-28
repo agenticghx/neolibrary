@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
-import { contentSecurityPolicy, HSTS, proxy } from "@/proxy";
+import { contentSecurityPolicy, HSTS, kokoroWorkerCsp, proxy } from "@/proxy";
 
 describe("HTTPS only (M20 Q1)", () => {
   const request = (path: string, proto: string, signedIn = true) =>
@@ -50,5 +50,19 @@ describe("content security policy", () => {
       .split("; ")
       .find((d) => d.startsWith("img-src "));
     expect(img).toBe("img-src 'self' blob: data: https://upload.wikimedia.org https://thumb.wikimedia.org");
+  });
+
+  it("gives /kokoro-worker.js its own narrow CSP without relaxing page CSP", () => {
+    const pageCsp = contentSecurityPolicy("n0nce", false);
+    expect(pageCsp).toContain("connect-src 'self' blob:");
+    expect(pageCsp).not.toContain("huggingface.co");
+
+    const workerRes = proxy(new NextRequest("http://localhost/kokoro-worker.js"));
+    expect(workerRes.status).toBe(200);
+    expect(workerRes.headers.get("content-security-policy")).toBe(kokoroWorkerCsp());
+    expect(kokoroWorkerCsp()).toContain("default-src 'none'");
+    expect(kokoroWorkerCsp()).toContain("https://cdn.jsdelivr.net");
+    expect(kokoroWorkerCsp()).toContain("https://huggingface.co");
+    expect(kokoroWorkerCsp()).toContain("https://*.hf.co");
   });
 });

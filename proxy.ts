@@ -32,6 +32,7 @@ const PUBLIC = [
   /^\/invite\/[^/]+$/,
   /^\/api\/health$/,
   /^\/sw\.js$/,
+  /^\/kokoro-worker\.js$/,
   /^\/manifest\.webmanifest$/,
   /^\/browse$/,
   /^\/browse\/[^/]+$/,
@@ -62,6 +63,19 @@ export function contentSecurityPolicy(nonce: string, dev = process.env.NODE_ENV 
     "base-uri 'self'",
     "form-action 'self'",
     "frame-ancestors 'self'",
+  ].join("; ");
+}
+
+/** Narrow CSP for the browser-local Kokoro voice worker (/kokoro-worker.js).
+ *  Keeps HTML pages strictly locked down (no external scripts or fetches on book pages),
+ *  while allowing this dedicated worker to load kokoro-js, ONNX Runtime WASM, and the
+ *  Kokoro-82M model weights from Hugging Face. */
+export function kokoroWorkerCsp() {
+  return [
+    "default-src 'none'",
+    "script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net",
+    "connect-src 'self' blob: data: https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://*.huggingface.co",
+    "worker-src 'self' blob:",
   ].join("; ");
 }
 
@@ -109,6 +123,13 @@ function gate(req: NextRequest) {
         headers: { "retry-after": String(taken.retryAfterSeconds), "content-type": "text/plain; charset=utf-8" },
       });
     }
+  }
+  if (pathname === "/kokoro-worker.js") {
+    const res = NextResponse.next();
+    res.headers.set("content-security-policy", kokoroWorkerCsp());
+    res.headers.set("x-content-type-options", "nosniff");
+    res.headers.set("referrer-policy", "same-origin");
+    return res;
   }
   return isApi ? NextResponse.next() : withPolicy(req);
 }

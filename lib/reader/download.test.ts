@@ -42,6 +42,15 @@ describe("downloadBook", () => {
     const refused = (async () => new Response("no", { status: 403 })) as typeof fetch;
     await expect(downloadBook("/f", { stallMs: 60, fetchImpl: refused })).rejects.toThrow("file 403");
   });
+
+  it("falls back to x-file-size when chunked streaming omits content-length", async () => {
+    const seen: [number, number][] = [];
+    const chunked = (async () =>
+      new Response(new Uint8Array(4000), { headers: { "x-file-size": "4000", "content-type": "application/pdf" } })) as typeof fetch;
+    const blob = await downloadBook("/f", { stallMs: 60, fetchImpl: chunked, onProgress: (g, t) => seen.push([g, t]) });
+    expect(blob.size).toBe(4000);
+    expect(seen.at(-1)).toEqual([4000, 4000]);
+  });
 });
 
 describe("downloadedWords", () => {
