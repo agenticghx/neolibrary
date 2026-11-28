@@ -48,8 +48,10 @@ test("a paragraph is read aloud once, stored with word timings, and its audio is
   const audio = await page.request.get(track.audioUrl);
   expect(audio.status()).toBe(200);
   expect(audio.headers()["content-type"]).toBe("audio/wav");
-  expect((await audio.body()).subarray(0, 4).toString()).toBe("RIFF");
-  const size = Number(audio.headers()["content-length"]);
+  const body = await audio.body();
+  expect(body.subarray(0, 4).toString()).toBe("RIFF");
+  // Next.js 16.4.6 switches compressed/streamed responses to chunked transfer encoding without content-length.
+  const size = Number(audio.headers()["content-length"] ?? audio.headers()["x-file-size"] ?? body.length);
   expect(size).toBeGreaterThan(1000);
   expect(audio.headers()["accept-ranges"]).toBe("bytes");
   // Players ask for byte ranges to learn the length and to seek.
