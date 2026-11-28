@@ -1,5 +1,5 @@
 const MODEL_ID = "onnx-community/Kokoro-82M-v1.0-ONNX";
-const KOKORO_CDN = "https://esm.sh/kokoro-js@1.2.1";
+const KOKORO_CDN = "https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm";
 
 let ttsPromise = null;
 let queue = Promise.resolve();
@@ -8,27 +8,16 @@ async function loadTts() {
   if (ttsPromise) return ttsPromise;
   ttsPromise = (async () => {
     const { KokoroTTS } = await import(KOKORO_CDN);
-    const hasGpu = typeof navigator !== "undefined" && "gpu" in navigator;
     const progress_callback = (info) => {
       if (info && info.status === "progress" && typeof info.progress === "number") {
         self.postMessage({ type: "progress", percent: Math.min(99, Math.max(1, Math.round(info.progress))) });
       }
     };
-    const load = (device) =>
-      KokoroTTS.from_pretrained(MODEL_ID, {
-        dtype: device === "webgpu" ? "fp32" : "q8",
-        device,
-        progress_callback,
-      });
-
-    if (hasGpu) {
-      try {
-        return await load("webgpu");
-      } catch {
-        // Fall back to WASM if WebGPU adapter initialization fails.
-      }
-    }
-    return await load("wasm");
+    return await KokoroTTS.from_pretrained(MODEL_ID, {
+      dtype: "q8",
+      device: "wasm",
+      progress_callback,
+    });
   })();
   ttsPromise.catch(() => {
     ttsPromise = null;

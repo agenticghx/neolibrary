@@ -198,6 +198,13 @@ Never blocks the loop. Newest first.
 
 Older entries are in `docs/ledger-archive/`, one file a month, newest first (moved there by `scripts/archive-ledger.py`; nothing was reworded).
 
+### 2026-11-28 16:02 · Antigravity · Fix local Kokoro worker CSP + browser bundle & Next.js 16.4.6 security update
+- **Done:** Gave `/kokoro-worker.js` its own narrow Content-Security-Policy (`kokoroWorkerCsp()` in `proxy.ts`, allowing `cdn.jsdelivr.net` and Hugging Face model hosts while keeping HTML book-page CSP strictly locked down) and marked `/kokoro-worker.js` public for open-shelf reading; switched `public/kokoro-worker.js` to jsDelivr's browser build (`cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm`) and universal `q8` WASM inference (verified live in headless Chromium producing 196 KB WAV audio with zero CSP/console errors); upgraded `next` and `eslint-config-next` from `16.4.1` to `16.4.6` (`npm audit --omit=dev` now reports 0 vulnerabilities).
+- **Key paths:** proxy.ts; lib/csp.test.ts; public/kokoro-worker.js; package.json; package-lock.json; PROGRESS.md
+- **Commands that worked:** npm run lint && npm run typecheck && npx vitest run lib/csp.test.ts lib/tokens.test.ts lib/glyphs.test.ts lib/library/own-book.test.ts lib/player/ lib/library/listen.test.ts
+- **Known issues / blockers:** None.
+- **Exact next steps:** 1. Watch PR CI, merge to `main`, watch Railway deploy, and verify `/api/health`.
+
 ### 2026-11-28 11:03 · Antigravity · Browser-local Kokoro neural voice as default free voice in Floating Listen Dock
 - **Done:** Wired `kokoro-js` (Kokoro-82M ONNX, WebGPU with automatic WASM fallback) into a dedicated browser Web Worker (`lib/player/kokoro.worker.ts`) and player bridge (`lib/player/local-voice.ts`) with in-memory WAV caching, background next-paragraph prefetching, and proportional word-timing estimation for live highlighting; exposed 3 free local voices (`Heart`, `Bella`, `George`) as the default voice order in production right after `Your audiobook` and before opt-in ElevenLabs (`lib/library/listen.ts`, `lib/player/session.ts`, `components/player/ListenSession.tsx`, `app/(reader)/books/[id]/read/ListenBar.tsx`), while keeping `AI_FAKE=1` CI tests on the deterministic fake voice; added unit tests in `lib/player/local-voice.test.ts`.
 - **Key paths:** package.json; package-lock.json; lib/player/local-voice.ts; lib/player/kokoro.worker.ts; lib/player/local-voice.test.ts; lib/library/listen.ts; lib/player/session.ts; components/player/ListenSession.tsx; app/(reader)/books/[id]/read/ListenBar.tsx; PROGRESS.md
