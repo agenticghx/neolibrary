@@ -198,6 +198,13 @@ Never blocks the loop. Newest first.
 
 Older entries are in `docs/ledger-archive/`, one file a month, newest first (moved there by `scripts/archive-ledger.py`; nothing was reworded).
 
+### 2026-11-28 17:10 · Antigravity · Preserve Content-Length on byte-range media routes under Next.js 16.4.6
+- **Done:** Added idempotent `scripts/patch-next-content-length.mjs` (wired into `postinstall`, `predev`, and `prebuild` in `package.json`) to work around Next.js 16.4.5/16.4.6's unconditional `content-length` stripping in `send-response.js` (`vercel/next.js#101112`), preserving `Content-Length` specifically on uncompressed `accept-ranges` file/audio responses so Safari/WebKit can seek into long audiobooks (`readalong-safari` on `main` CI).
+- **Key paths:** scripts/patch-next-content-length.mjs; package.json; PROGRESS.md
+- **Commands that worked:** node scripts/patch-next-content-length.mjs && npm run lint && npm run typecheck
+- **Known issues / blockers:** Remove `scripts/patch-next-content-length.mjs` once an upstream Next.js patch resolves `#101112`.
+- **Exact next steps:** 1. Watch PR CI, merge to `main`, watch `main` CI (including WebKit) + Railway deploy, and verify `/api/health` and `/kokoro-worker.js`.
+
 ### 2026-11-28 16:02 · Antigravity · Fix local Kokoro worker CSP + browser bundle & Next.js 16.4.6 security update
 - **Done:** Gave `/kokoro-worker.js` its own narrow Content-Security-Policy (`kokoroWorkerCsp()` in `proxy.ts`, allowing `cdn.jsdelivr.net` and Hugging Face model hosts while keeping HTML book-page CSP strictly locked down) and marked `/kokoro-worker.js` public for open-shelf reading; switched `public/kokoro-worker.js` to jsDelivr's browser build (`cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm`) and universal `q8` WASM inference (verified live in headless Chromium producing 196 KB WAV audio with zero CSP/console errors); upgraded `next` and `eslint-config-next` from `16.4.1` to `16.4.6` (`npm audit --omit=dev` now reports 0 vulnerabilities).
 - **Key paths:** proxy.ts; lib/csp.test.ts; public/kokoro-worker.js; package.json; package-lock.json; PROGRESS.md
