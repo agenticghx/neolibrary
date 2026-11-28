@@ -22,7 +22,7 @@ export async function downloadBook(
   try {
     const res = await fetchImpl(url, { signal: stop.signal });
     if (!res.ok) throw new Error(`file ${res.status}`);
-    const total = Number(res.headers.get("content-length")) || 0;
+    const total = Number(res.headers.get("content-length")) || Number(res.headers.get("x-file-size")) || 0;
     if (!res.body) return await res.blob();
     const reader = res.body.getReader();
     const parts: Uint8Array[] = [];
