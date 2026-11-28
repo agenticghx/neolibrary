@@ -1139,9 +1139,9 @@ test.describe("a large book on a slow connection", () => {
 
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Network.enable");
-    // About 1 MB a second: the 3 MB file takes about 3 s.
-    await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: 1024 * 1024, uploadThroughput: -1 });
-    await page.goto(`/books/${heavy.id}/read`);
+    // About 512 KB a second: the 3 MB file takes about 6 s, so the progress line is clearly visible before it opens.
+    await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: 512 * 1024, uploadThroughput: -1 });
+    await page.goto(`/books/${heavy.id}/read`, { waitUntil: "domcontentloaded" });
     await expect(page.getByText(/^Opening the book… \d+\.\d of 3\.0 MB downloaded$/)).toBeVisible({ timeout: 10_000 });
     await expect(reader(page)).toHaveAttribute("data-status", "ready", { timeout: 30_000 });
     await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
