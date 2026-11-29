@@ -98,6 +98,11 @@ describe("reading aloud (M7)", () => {
     const chapter = all.find((s) => s.kind === "chapter" && s.label === "The Carew Murder Case")!;
     const firstOfChapter = ps.find((s) => s.chapterIndex === chapter.chapterIndex)!;
     expect((await passageFor(database.db, ownerId, bookId, { cfi: chapter.cfi })).id).toBe(firstOfChapter.id);
+    // Trailing non-prose section (e.g. heading/table after the last prose paragraph): falls back to preceding prose instead of 400.
+    const lastProse = ps.at(-1)!;
+    const prevProse = ps.at(-2)!;
+    await database.db.update((await import("@/lib/db/schema")).sections).set({ form: "cell" }).where(and(eq((await import("@/lib/db/schema")).sections.bookId, bookId), eq((await import("@/lib/db/schema")).sections.id, lastProse.id)));
+    expect((await passageFor(database.db, ownerId, bookId, { cfi: lastProse.cfi })).id).toBe(prevProse.id);
     await expect(passageFor(database.db, ownerId, bookId, { sectionId: "nope" })).rejects.toThrow("nothing to read");
   });
 

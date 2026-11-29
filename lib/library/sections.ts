@@ -138,15 +138,21 @@ export function extractSections(bytes: Uint8Array, toc: { label: string; href: s
     const cfiOf = (el: El) => `epubcfi(${base}!${elementSteps(el, root)})`;
 
     const blocks: El[] = [];
+    const hasBlock = (el: El): boolean => Array.from(el.children).some((c) => BLOCKS.has(tag(c)) || hasBlock(c));
+    const hasBlockOrDiv = (el: El): boolean =>
+      Array.from(el.children).some((c) => {
+        const ct = tag(c);
+        return BLOCKS.has(ct) || ct === "div" || hasBlockOrDiv(c);
+      });
     const walk = (el: El) => {
       for (const child of Array.from(el.children)) {
         const t = tag(child);
         if (["script", "style", "nav", "aside"].includes(t)) continue;
         if (BLOCKS.has(t) && !hasBlock(child)) blocks.push(child);
+        else if (t === "div" && !hasBlockOrDiv(child)) blocks.push(child);
         else walk(child);
       }
     };
-    const hasBlock = (el: El): boolean => Array.from(el.children).some((c) => BLOCKS.has(tag(c)) || hasBlock(c));
     const body = Array.from(root.children).find((c) => tag(c) === "body");
     if (!body) return;
     walk(body);

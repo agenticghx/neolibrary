@@ -5,7 +5,7 @@ import { createPortal, flushSync } from "react-dom";
 import type { EarlierPart, ReadingPart, Track } from "@/lib/library/audio";
 import { mark } from "@/lib/perf-marks";
 import { ASK_AGAIN_MS, ASK_MORE_AT, firstVoice, loadSpeed, LOADING_AFTER_MS, LOOK_BACK_MS, mayLookAhead, mustAsk, noteFor, NOTHING_MADE, OFFLINE, saveSpeed, shortChapter, shouldMakeAhead, speedLabel, withEarlier, withPart, type Info, type Made } from "@/lib/player/session";
-import { isLocalVoice, prefetchLocal, synthesizeLocal } from "@/lib/player/local-voice";
+import { isLocalVoice, prefetchLocal, splitLocalChunks, synthesizeLocal, type TextChunk } from "@/lib/player/local-voice";
 import { afterEnded, fileStart, follow as followAudiobook } from "@/lib/readalong/player";
 import { wordAt } from "@/lib/speech/timings";
 import { sentenceAt } from "@/lib/player/sentence";
@@ -204,14 +204,20 @@ export function ListenSession({
     };
   }, [bookId, at, prepared]);
 
+  /** Remaining sentence chunks for a long paragraph being spoken by browser-local Kokoro. */
+  const localChunksRef = useRef<{ sectionId: string; voice: string; chunks: TextChunk[]; index: number; passage: Passage } | null>(null);
+
   /** The stored track for a paragraph in the chosen voice, made now if needed (or synthesized locally via Kokoro). */
-  const trackFor = async (sectionId: string, v: string, opts?: { ahead?: boolean; text?: string }): Promise<Track & { audioUrl: string }> => {
+  const trackFor = async (sectionId: string, v: string, opts?: { ahead?: boolean; text?: string; chunkIndex?: number }): Promise<Track & { audioUrl: string }> => {
     if (isLocalVoice(v)) {
       const text = opts?.text ?? info?.passage.text ?? "";
-      if (!text.trim()) throw new Error("Nothing to read aloud in this paragraph.");
-      const local = await synthesizeLocal(text, v, opts?.ahead ? undefined : setLocalProgress);
+      const chunks = splitLocalChunks(text);
+      if (!chunks.length) throw new Error("Nothing to read aloud in this paragraph.");
+      const idx = Math.min(Math.max(0, opts?.chunkIndex ?? 0), chunks.length - 1);
+      const chunk = chunks[idx];
+      const local = await synthesizeLocal(chunk.text, v, opts?.ahead ? undefined : setLocalProgress, chunk.start);
       return {
-        id: `local:${sectionId}:${v}`,
+        id: `local:${sectionId}:${v}:${idx}`,
         sectionId,
         voice: v,
         source: "tts",
@@ -221,7 +227,7 @@ export function ListenSession({
         mime: "audio/wav",
         durationMs: local.durationMs,
         words: local.words,
-        characters: text.length,
+        characters: chunk.text.length,
         costUsd: 0,
         createdAt: new Date().toISOString(),
         audioStartMs: null,
@@ -302,7 +308,7 @@ export function ListenSession({
     return held.promise;
   };
 
-  const playTrack = async (passage: Passage, track: Track & { audioUrl: string }, startMs = 0, resume = true) => {
+  const playTrack = async (passage: Passage, track: Track & { audioUrl: string }, startMs = 0, resume = true, chunkIndex = 0) => {
     const el = audio.current!;
     setInfo((i) => (i ? { ...i, passage, track } : i));
     lastWord.current = -1;
@@ -319,6 +325,17 @@ export function ListenSession({
     }
     el.defaultPlaybackRate = speedNow.current;
     el.playbackRate = speedNow.current;
+    if (isLocalVoice(track.voice)) {
+      const chunks = splitLocalChunks(passage.text);
+      localChunksRef.current = chunks.length > 1 ? { sectionId: passage.id, voice: track.voice, chunks, index: chunkIndex, passage } : null;
+      if (resume) await el.play();
+      if (resume) {
+        if (chunkIndex + 1 < chunks.length) prefetchLocal(chunks[chunkIndex + 1].text, track.voice);
+        else maybeAhead(passage);
+      }
+      return;
+    }
+    localChunksRef.current = null;
     // A skip made while paused moves without playing. While it plays, a PDF's next paragraph starts being made.
     if (resume) await el.play();
     if (resume) maybeAhead(passage);
@@ -598,6 +615,27 @@ export function ListenSession({
 
   const onEnded = () => {
     if (!isBook) {
+      const lc = localChunksRef.current;
+      if (lc && lc.sectionId === info?.passage.id && lc.voice === voice && lc.index + 1 < lc.chunks.length) {
+        const nextIndex = lc.index + 1;
+        const g = generation.current;
+        void (async () => {
+          setBusy(true);
+          try {
+            const track = await trackFor(lc.passage.id, voice, { text: lc.passage.text, chunkIndex: nextIndex });
+            if (generation.current !== g) return;
+            await playTrack(lc.passage, track, 0, true, nextIndex);
+          } catch (e) {
+            if (generation.current === g) {
+              setPlaying(false);
+              setError((e as Error).message);
+            }
+          } finally {
+            setBusy(false);
+          }
+        })();
+        return;
+      }
       void next(true, true);
       return;
     }
@@ -666,6 +704,7 @@ export function ListenSession({
     el?.removeAttribute("src");
     book.current.file = -1;
     book.current.settling = false;
+    localChunksRef.current = null;
     generation.current += 1;
     doneWaiting();
     // Show "Play" at once: the audio's own pause event comes a moment later.

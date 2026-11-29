@@ -65,6 +65,20 @@ describe("section model", () => {
     expect(s[3].parentId).toBe(s[2].id);
   });
 
+  it("extracts leaf div prose blocks used by academic/JATS EPUBs without duplicating wrapper divs", () => {
+    const paper = readableEpub("Paper", [
+      '<h1>Abstract</h1><div id="sec-1"><h2>Intro</h2><div class="p">First leaf div paragraph.</div><div class="p">Second leaf div <span>with span</span>.</div></div><div class="wrap"><p>Standard p inside wrapper.</p></div>',
+    ]);
+    const s = extractSections(paper, []);
+    expect(s.map((x) => [x.kind, x.label || x.text])).toEqual([
+      ["chapter", "Abstract"],
+      ["section", "Intro"],
+      ["paragraph", "First leaf div paragraph."],
+      ["paragraph", "Second leaf div with span."],
+      ["paragraph", "Standard p inside wrapper."],
+    ]);
+  });
+
   it("unpacks within the upload's zip limits: a file past them is refused, not unpacked", () => {
     expect(() => extractSections(epubDeclaring(512 * 1024 * 1024 + 1))).toThrow("more than 512 MB");
     expect(() => extractSections(epubWithEntries(10_001))).toThrow("more than 10,000 files");
