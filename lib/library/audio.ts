@@ -105,19 +105,29 @@ export async function passageFor(db: Db, ownerId: string, bookId: string, at: { 
       [row] = await db
         .select({ id: sections.id, kind: sections.kind, form: sections.form, text: sections.text, cfi: sections.cfi, chapterIndex: sections.chapterIndex, position: sections.position })
         .from(sections)
-        .where(and(eq(sections.bookId, bookId), gte(sections.chapterIndex, Number(spine) / 2 - 1), eq(sections.kind, "paragraph"), eq(sections.form, "prose")))
+        .where(and(eq(sections.bookId, bookId), gte(sections.chapterIndex, Math.floor(Number(spine) / 2) - 1), eq(sections.kind, "paragraph"), eq(sections.form, "prose")))
         .orderBy(asc(sections.position))
         .limit(1);
     }
   }
-  // An equation or a table cell (M41 R1d) is not read aloud: read on from the next paragraph of prose.
+  // An equation, heading, or table cell (M41 R1d) is not read aloud: read on from the next paragraph of prose,
+  // or fall back to the nearest preceding prose paragraph when near the end of a book/paper (e.g. trailing section/table).
   if (row && (row.kind !== "paragraph" || row.form !== "prose")) {
+    const pos = row.position;
     [row] = await db
       .select({ id: sections.id, kind: sections.kind, form: sections.form, text: sections.text, cfi: sections.cfi, chapterIndex: sections.chapterIndex, position: sections.position })
       .from(sections)
-      .where(and(eq(sections.bookId, bookId), eq(sections.kind, "paragraph"), gt(sections.position, row.position), eq(sections.form, "prose")))
+      .where(and(eq(sections.bookId, bookId), eq(sections.kind, "paragraph"), gt(sections.position, pos), eq(sections.form, "prose")))
       .orderBy(asc(sections.position))
       .limit(1);
+    if (!row) {
+      [row] = await db
+        .select({ id: sections.id, kind: sections.kind, form: sections.form, text: sections.text, cfi: sections.cfi, chapterIndex: sections.chapterIndex, position: sections.position })
+        .from(sections)
+        .where(and(eq(sections.bookId, bookId), eq(sections.kind, "paragraph"), lt(sections.position, pos), eq(sections.form, "prose")))
+        .orderBy(desc(sections.position))
+        .limit(1);
+    }
   }
   if (!row) throw new AudioError("There is nothing to read aloud here.");
   // A scan with a text edition (scan-speech.ts): a page read for it is read whole, from its first paragraph;

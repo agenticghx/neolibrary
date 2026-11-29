@@ -163,6 +163,7 @@ export function bookCss(s: ReaderSettings, colors: Record<string, string>, origi
     @namespace epub "http://www.idpf.org/2007/ops";
     html { color-scheme: ${colors.scheme}; font-size: ${s.size}% !important; --theme-bg-color: ${colors.paper}; }
     html, body { background: ${colors.paper} !important; color: ${colors.ink} !important; }
+    ${colors.scheme === "dark" ? `h1, h2, h3, h4, h5, h6, p, li, dd, dt, blockquote, figcaption, caption, th, td, div, section, article, header, footer, span, strong, b, em, i, small, label, code, pre { color: ${colors.ink} !important; }` : ""}
     ${family ? `body, p, li, blockquote, dd, div, span, h1, h2, h3, h4, h5, h6 { font-family: ${family} !important; }` : ""}
     /* M41: formulas in a font made for mathematics, so brackets and roots stretch to fit (Chrome uses no system math
        font; Android and Windows have none). The browser downloads it only for a page that has a formula. */
@@ -173,7 +174,7 @@ export function bookCss(s: ReaderSettings, colors: Record<string, string>, origi
       widows: 2;
       orphans: 2;
     }
-    a:link, a:visited { color: ${colors.accent} !important; }
+    a:link, a:visited, a:link *, a:visited * { color: ${colors.accent} !important; }
     ::selection { background: ${colors.highlight}; }
     ::highlight(nl-spoken) { background-color: ${colors.spoken}; color: ${colors.ink}; }
     ${focusCss(colors, s.eink)}
