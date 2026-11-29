@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import * as CFI from "foliate-js/epubcfi.js";
 import type { Db } from "@/lib/db/client";
 import { annotations, books, paths, pillars, sections } from "@/lib/db/schema";
@@ -60,7 +60,16 @@ const CONTEXT = 64;
 
 type Row = typeof annotations.$inferSelect;
 
-function toAnnotation(latest: Row, first: Row): Annotation {
+function pushMap<K, V>(map: Map<K, V[]>, key: K, value: V) {
+  let list = map.get(key);
+  if (!list) {
+    list = [];
+    map.set(key, list);
+  }
+  list.push(value);
+}
+
+export function toAnnotation(latest: Row, first: Row): Annotation {
   return {
     id: latest.annotationId,
     version: latest.version,
@@ -328,12 +337,12 @@ export async function notesForPath(db: Db, ownerId: string, pathId: string) {
     .where(and(eq(annotations.ownerId, ownerId), inArray(annotations.targetId, targets)))
     .orderBy(asc(annotations.annotationId), asc(annotations.version));
   const byId = new Map<string, Row[]>();
-  for (const r of rows) byId.set(r.annotationId, [...(byId.get(r.annotationId) ?? []), r]);
+  for (const r of rows) pushMap(byId, r.annotationId, r);
   const out = new Map<string, Annotation[]>();
   for (const list of byId.values()) {
     const latest = list[list.length - 1];
     if (latest.deleted || !latest.targetId) continue;
-    out.set(latest.targetId, [...(out.get(latest.targetId) ?? []), toAnnotation(latest, list[0])]);
+    pushMap(out, latest.targetId, toAnnotation(latest, list[0]));
   }
   for (const list of out.values()) list.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   return out;
@@ -371,7 +380,9 @@ async function addVersion(db: Db, ownerId: string, annotationId: string, change:
   // even after the note is brought back, adds nothing (verify-outbox F8).
   const removingAgain = latest?.deleted && change.deleted === true && changeId !== undefined;
   if (!latest || (latest.deleted && !restoring && !removingAgain)) throw new AnnotationError("Annotation not found.");
-  if (restoring && !latest.deleted) return toAnnotation(latest, all[all.length - 1]); // already back: nothing to add
+  // Online restore of an already-live note adds nothing. With a changeId (offline outbox), record it under that id
+  // (symmetric to removingAgain) so a stale replay after a later deletion can never silently resurrect the note.
+  if (restoring && !latest.deleted && changeId === undefined) return toAnnotation(latest, all[all.length - 1]);
   const { id: _id, version, createdAt: _c, ...rest } = latest;
   void _id;
   void _c;
@@ -417,30 +428,55 @@ export type RemovedAnnotation = Annotation & { removedAt: string; on: string };
 
 /** A reader's removed annotations, newest removal first (M19: "Removed notes" on Your data, each with Bring back). */
 export async function listRemovedAnnotations(db: Db, ownerId: string, limit = 100): Promise<RemovedAnnotation[]> {
-  const rows = await db.select().from(annotations).where(eq(annotations.ownerId, ownerId)).orderBy(asc(annotations.annotationId), asc(annotations.version));
+  const cap = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : 100;
+  if (cap === 0) return [];
+  const idResult = await db.execute(sql`
+    SELECT annotation_id AS "annotationId" FROM (
+      SELECT DISTINCT ON (annotation_id) annotation_id, deleted, created_at
+      FROM annotations
+      WHERE owner_id = ${ownerId}
+      ORDER BY annotation_id, version DESC
+    ) latest
+    WHERE latest.deleted
+    ORDER BY latest.created_at DESC
+    LIMIT ${cap}
+  `);
+  const removedIds = ((Array.isArray(idResult) ? idResult : (idResult as { rows: unknown[] }).rows) as { annotationId: string }[]).map((r) => r.annotationId);
+  if (!removedIds.length) return [];
+
+  const rows = await db
+    .select()
+    .from(annotations)
+    .where(and(eq(annotations.ownerId, ownerId), inArray(annotations.annotationId, removedIds)))
+    .orderBy(asc(annotations.annotationId), asc(annotations.version));
   const byId = new Map<string, Row[]>();
-  for (const r of rows) byId.set(r.annotationId, [...(byId.get(r.annotationId) ?? []), r]);
+  for (const r of rows) pushMap(byId, r.annotationId, r);
   const removed = [...byId.values()]
     .map((list) => ({ latest: list[list.length - 1], first: list[0] }))
     .filter(({ latest }) => latest.deleted)
     .sort((a, b) => b.latest.createdAt.getTime() - a.latest.createdAt.getTime())
-    .slice(0, limit);
+    .slice(0, cap);
   const ids = (type: "path" | "pillar") => [
     ...new Set(removed.filter(({ latest }) => latest.targetType === type).map(({ latest }) => latest.targetId).filter((id): id is string => Boolean(id))),
   ];
   const bookIds = [...new Set(removed.map(({ latest }) => latest.bookId).filter((id): id is string => Boolean(id)))];
-  const names = new Map<string, string>();
-  if (bookIds.length) for (const b of await db.select({ id: books.id, title: books.title }).from(books).where(and(eq(books.ownerId, ownerId), inArray(books.id, bookIds)))) names.set(b.id, b.title);
   const pathIds = ids("path");
-  if (pathIds.length) for (const p of await db.select({ id: paths.id, title: paths.title }).from(paths).where(and(eq(paths.ownerId, ownerId), inArray(paths.id, pathIds)))) names.set(p.id, p.title);
   const pillarIds = ids("pillar");
-  if (pillarIds.length)
-    for (const p of await db
-      .select({ id: pillars.id, title: pillars.title })
-      .from(pillars)
-      .innerJoin(paths, eq(paths.id, pillars.pathId))
-      .where(and(eq(paths.ownerId, ownerId), inArray(pillars.id, pillarIds))))
-      names.set(p.id, p.title);
+  const [bookRows, pathRows, pillarRows] = await Promise.all([
+    bookIds.length ? db.select({ id: books.id, title: books.title }).from(books).where(and(eq(books.ownerId, ownerId), inArray(books.id, bookIds))) : [],
+    pathIds.length ? db.select({ id: paths.id, title: paths.title }).from(paths).where(and(eq(paths.ownerId, ownerId), inArray(paths.id, pathIds))) : [],
+    pillarIds.length
+      ? db
+          .select({ id: pillars.id, title: pillars.title })
+          .from(pillars)
+          .innerJoin(paths, eq(paths.id, pillars.pathId))
+          .where(and(eq(paths.ownerId, ownerId), inArray(pillars.id, pillarIds)))
+      : [],
+  ]);
+  const names = new Map<string, string>();
+  for (const b of bookRows) names.set(b.id, b.title);
+  for (const p of pathRows) names.set(p.id, p.title);
+  for (const p of pillarRows) names.set(p.id, p.title);
   return removed.map(({ latest, first }) => {
     const key = latest.targetType === "path" || latest.targetType === "pillar" ? latest.targetId : latest.bookId;
     return { ...toAnnotation(latest, first), removedAt: latest.createdAt.toISOString(), on: (key && names.get(key)) ?? "" };
@@ -459,7 +495,7 @@ export async function listAnnotations(db: Db, ownerId: string, bookId?: string):
     .where(bookId ? and(eq(annotations.ownerId, ownerId), eq(annotations.bookId, bookId)) : eq(annotations.ownerId, ownerId))
     .orderBy(asc(annotations.annotationId), asc(annotations.version));
   const byId = new Map<string, Row[]>();
-  for (const r of rows) byId.set(r.annotationId, [...(byId.get(r.annotationId) ?? []), r]);
+  for (const r of rows) pushMap(byId, r.annotationId, r);
   const current = [...byId.values()]
     .map((list) => ({ latest: list[list.length - 1], first: list[0] }))
     .filter(({ latest }) => !latest.deleted)

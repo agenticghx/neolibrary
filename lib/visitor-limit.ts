@@ -37,7 +37,7 @@ export function takeVisitorRequest(kind: VisitorKind, address: string, now = Dat
   let w = windows.get(key);
   if (!w || w.resetAt <= now) {
     windows.delete(key);
-    if (windows.size >= PRUNE_AT && now - lastPrune >= 5_000) {
+    if (windows.size >= PRUNE_AT && (now - lastPrune >= 5_000 || now < lastPrune)) {
       lastPrune = now;
       for (const [k, v] of windows) if (v.resetAt <= now) windows.delete(k);
     }
@@ -57,4 +57,5 @@ export function takeVisitorRequest(kind: VisitorKind, address: string, now = Dat
 /** Forgets every count. Tests only. */
 export function resetVisitorLimitsForTests() {
   windows.clear();
+  lastPrune = -Infinity;
 }

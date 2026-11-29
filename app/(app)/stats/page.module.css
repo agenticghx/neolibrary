@@ -37,11 +37,6 @@
   text-decoration-color: var(--accent);
 }
 
-.note {
-  color: var(--ink-500);
-  font-size: var(--text-sm);
-}
-
 .sub {
   display: block;
   color: var(--ink-500);
@@ -77,50 +72,8 @@
   fill: var(--accent);
 }
 
-.compare {
-  display: grid;
-  gap: var(--space-3);
-  margin-top: var(--space-6);
-  padding: var(--space-5);
-  border: var(--border-hair) solid var(--panel-edge);
-  border-radius: var(--radius-panel);
-  background-color: var(--panel); /* a card (M24, Samuel's pick A) */
-  backdrop-filter: blur(var(--blur-glass));
-  box-shadow: var(--shadow-panel);
-  color: var(--ink-700);
-  font-size: var(--text-sm);
-  line-height: var(--leading-read);
-}
-
-.compareTitle {
-  color: var(--ink-900);
-  font-size: var(--text-md);
-}
-
 .cite {
   color: var(--ink-500);
-}
-
-.compare a {
-  color: var(--ink-900);
-  text-decoration: underline;
-  text-decoration-color: var(--accent);
-  overflow-wrap: anywhere;
-}
-
-.suggestions {
-  display: grid;
-  gap: var(--space-3);
-  margin: 0;
-  padding-inline-start: var(--space-5);
-  color: var(--ink-700);
-  line-height: var(--leading-read);
-}
-
-.suggestions a {
-  color: var(--ink-900);
-  text-decoration: underline;
-  text-decoration-color: var(--accent);
 }
 
 /* Reading calendar and streaks (M21) */

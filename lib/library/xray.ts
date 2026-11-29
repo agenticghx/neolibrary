@@ -270,33 +270,101 @@ export function findNames(paragraphs: Paragraph[]): XrayEntry[] {
   return entries.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const ASCII_WORD = new Uint8Array(128);
+const ASCII_PREV_FORBIDDEN = new Uint8Array(128);
+for (let c = 48; c <= 57; c++) { ASCII_WORD[c] = 1; ASCII_PREV_FORBIDDEN[c] = 1; } // 0-9
+for (let c = 65; c <= 90; c++) { ASCII_WORD[c] = 1; ASCII_PREV_FORBIDDEN[c] = 1; } // A-Z
+for (let c = 97; c <= 122; c++) { ASCII_WORD[c] = 1; ASCII_PREV_FORBIDDEN[c] = 1; } // a-z
+ASCII_PREV_FORBIDDEN[39] = 1; // '
+const NON_ASCII_WORD = /^[\p{L}\p{N}]/u;
+const NON_ASCII_PREV = /[\p{L}\p{N}’']$/u;
+
+function isPrevForbidden(text: string, idx: number): boolean {
+  if (idx <= 0) return false;
+  const code = text.charCodeAt(idx - 1);
+  if (code < 128) return ASCII_PREV_FORBIDDEN[code] === 1;
+  if (code === 0x2019) return true; // ’
+  return NON_ASCII_PREV.test(text.slice(Math.max(0, idx - 2), idx));
+}
+
+function isNextForbidden(text: string, idx: number): boolean {
+  if (idx >= text.length) return false;
+  const code = text.charCodeAt(idx);
+  if (code < 128) return ASCII_WORD[code] === 1;
+  return NON_ASCII_WORD.test(text.slice(idx, Math.min(text.length, idx + 2)));
+}
+
+type TrieNode = { next: Map<number, TrieNode>; entryId: string | null };
 
 /**
  * Every place an entry's aliases occur in the paragraphs, as offsets into the
  * stored text. Longest alias first, so "Mr. Hyde" is one mention, not two; a
  * possessive ("Jekyll’s") counts, the "’s" left outside the offsets.
+ *
+ * Uses a single-pass prefix trie over UTF-16 code units: O(P * L) independent
+ * of entry count, matching the exact longest-at-earliest-start semantics.
  */
 export function findMentions(entries: XrayEntry[], paragraphs: Paragraph[]): XrayMention[] {
-  const out: XrayMention[] = [];
-  const matchers = entries
-    .filter((e) => e.aliases.length)
-    .map((e) => ({
-      entryId: e.id,
-      re: new RegExp(`(?<![\\p{L}\\p{N}’'])(?:${[...e.aliases].sort((a, b) => b.length - a.length).map(escape).join("|")})(?![\\p{L}\\p{N}])`, "gu"),
-    }));
-  for (const p of paragraphs) {
-    const found: { entryId: string; start: number; end: number }[] = [];
-    for (const { entryId, re } of matchers) {
-      for (const m of p.text.matchAll(re)) found.push({ entryId, start: m.index ?? 0, end: (m.index ?? 0) + m[0].length });
+  const root: TrieNode = { next: new Map(), entryId: null };
+  const asciiStart = new Uint8Array(128);
+  let hasAlias = false;
+  for (const e of entries) {
+    for (const alias of e.aliases) {
+      if (!alias) continue;
+      hasAlias = true;
+      const first = alias.charCodeAt(0);
+      if (first < 128) asciiStart[first] = 1;
+      let node = root;
+      for (let k = 0; k < alias.length; k++) {
+        const ch = alias.charCodeAt(k);
+        let child = node.next.get(ch);
+        if (!child) {
+          child = { next: new Map(), entryId: null };
+          node.next.set(ch, child);
+        }
+        node = child;
+      }
+      if (node.entryId === null) node.entryId = e.id;
     }
-    // One name per span: the longest wins, so "Energy" inside "Department of Energy" is that department's mention.
-    found.sort((a, b) => a.start - b.start || b.end - a.end);
-    let upTo = -1;
-    for (const f of found) {
-      if (f.start < upTo) continue;
-      upTo = f.end;
-      out.push({ entryId: f.entryId, sectionId: p.id, chapterIndex: p.chapterIndex, position: p.position, start: f.start, end: f.end });
+  }
+  if (!hasAlias) return [];
+
+  const out: XrayMention[] = [];
+  for (const p of paragraphs) {
+    const text = p.text;
+    const len = text.length;
+    let i = 0;
+    while (i < len) {
+      const first = text.charCodeAt(i);
+      if (first < 128 && asciiStart[first] === 0) {
+        i += 1;
+        continue;
+      }
+      let node = root.next.get(first);
+      if (!node || isPrevForbidden(text, i)) {
+        i += 1;
+        continue;
+      }
+      let bestEnd = -1;
+      let bestEntry: string | null = null;
+      let j = i + 1;
+      for (;;) {
+        if (node.entryId !== null && !isNextForbidden(text, j)) {
+          bestEnd = j;
+          bestEntry = node.entryId;
+        }
+        if (j >= len) break;
+        const child = node.next.get(text.charCodeAt(j));
+        if (!child) break;
+        node = child;
+        j += 1;
+      }
+      if (bestEntry !== null) {
+        out.push({ entryId: bestEntry, sectionId: p.id, chapterIndex: p.chapterIndex, position: p.position, start: i, end: bestEnd });
+        i = bestEnd;
+      } else {
+        i += 1;
+      }
     }
   }
   return out;

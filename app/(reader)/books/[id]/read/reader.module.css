@@ -1399,19 +1399,6 @@
   text-transform: none;
 }
 
-.meaning {
-  display: grid;
-  gap: var(--space-1);
-  padding-top: var(--space-2);
-  border-top: var(--border-hair) dashed var(--machine-rule);
-  font-size: var(--text-sm);
-}
-
-.meaning ul {
-  margin: 0;
-  padding-left: var(--space-4);
-}
-
 .strictRow {
   display: flex;
   align-items: center;

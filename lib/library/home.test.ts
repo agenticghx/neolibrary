@@ -121,6 +121,17 @@ describe("latestNotes", () => {
     await createAnnotation(database.db, ownerId, { kind: "note", bookId, body: "Mine" }, at(1));
     expect((await latestNotes(database.db, otherId, [bookId])).size).toBe(0);
   });
+
+  it("handles non-UUID ids safely and resolves notes on both root books and direct edition ids", async () => {
+    const editionId = await add(ownerId, "Text edition", { editionOf: bookId });
+    const edNote = await createAnnotation(database.db, ownerId, { kind: "note", bookId: editionId, body: "On edition" }, at(2));
+    // Non-UUID id does not crash Postgres
+    expect((await latestNotes(database.db, ownerId, ["not-a-uuid"])).size).toBe(0);
+    // Asking by root book id includes its edition's notes
+    expect((await latestNotes(database.db, ownerId, [bookId, "not-a-uuid"])).get(bookId)?.id).toBe(edNote.id);
+    // Asking directly by edition id also finds that edition's notes
+    expect((await latestNotes(database.db, ownerId, [editionId])).get(editionId)?.id).toBe(edNote.id);
+  });
 });
 
 describe("libraryItems", () => {

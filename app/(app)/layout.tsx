@@ -15,7 +15,7 @@ import { getDb } from "@/lib/db";
 import { focusRedirect, redirectInfo, runningFocus } from "@/lib/library/focus-lock";
 import { getBook } from "@/lib/library/paths";
 import { listPathsWithProgress } from "@/lib/library/paths";
-import { listCollections } from "@/lib/library/shelf";
+import { cachedListCollections } from "@/lib/library/request-cache";
 
 // Everything under (app) needs a signed-in user, checked against the database.
 // The shell (M14): a sidebar on desktop; on a phone, five tabs at the bottom,
@@ -27,14 +27,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // M26 R4a: while a focus session runs, every page here but Account sends the reader to the focused book. This
   // runs when a page is loaded; FocusGuard does the same when a link inside the app is followed. M26 R5: a
   // whole-book focus sends only the pages that list other books, and other books, to the focused book's page.
-  const running = await runningFocus(db, user.id);
+  const [running, reqHeaders, cookieJar] = await Promise.all([runningFocus(db, user.id), headers(), cookies()]);
   const info = await redirectInfo(db, user.id, running);
-  const to = focusRedirect(info, (await headers()).get("x-pathname") ?? "/");
+  const to = focusRedirect(info, reqHeaders.get("x-pathname") ?? "/");
   if (to) redirect(to);
-  const focusBook = running?.kind === "book" && info?.homeId ? await getBook(db, user.id, info.homeId) : null;
-  const [paths, collections] = await Promise.all([listPathsWithProgress(db, user.id), listCollections(db, user.id)]);
+  const [focusBook, paths, collections] = await Promise.all([
+    running?.kind === "book" && info?.homeId ? getBook(db, user.id, info.homeId) : Promise.resolve(null),
+    listPathsWithProgress(db, user.id),
+    cachedListCollections(user.id),
+  ]);
   // Hidden with the button at the sidebar's top (M24); remembered on this device.
-  const sidebarHidden = (await cookies()).get(SIDEBAR_COOKIE)?.value === "hidden";
+  const sidebarHidden = cookieJar.get(SIDEBAR_COOKIE)?.value === "hidden";
   return (
     <div className={styles.shell} data-shell data-sidebar={sidebarHidden ? "hidden" : "shown"}>
       <SkipLink />
