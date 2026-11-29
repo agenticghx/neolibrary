@@ -22,7 +22,9 @@ export const localVoiceKey = (voice: string): string =>
  */
 export function estimateWordTimings(text: string, durationMs: number): WordTiming[] {
   const matches = [...text.matchAll(/\S+/g)];
-  if (!matches.length || durationMs <= 0) return [];
+  if (!matches.length || !Number.isFinite(durationMs) || durationMs <= 0) return [];
+  const totalMs = Math.round(durationMs);
+  if (totalMs <= 0) return [];
   const weights = matches.map((m) => {
     const word = m[0];
     const base = Math.max(1.5, word.replace(/[^A-Za-z0-9]/g, "").length || word.length);
@@ -36,9 +38,9 @@ export function estimateWordTimings(text: string, durationMs: number): WordTimin
     const m = matches[i];
     const from = m.index!;
     const to = from + m[0].length;
-    const startMs = Math.round((cursor / total) * durationMs);
+    const startMs = Math.round((cursor / total) * totalMs);
     cursor += weights[i];
-    const endMs = i === matches.length - 1 ? Math.round(durationMs) : Math.max(startMs + 20, Math.round((cursor / total) * durationMs));
+    const endMs = i === matches.length - 1 ? totalMs : Math.min(totalMs, Math.max(startMs, Math.round((cursor / total) * totalMs)));
     out.push([startMs, endMs, from, to]);
   }
   return out;

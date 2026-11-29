@@ -33,7 +33,8 @@ export function verifyFileSignature(
   sig: string | null,
   now = Date.now(),
 ): boolean {
+  if (!exp || !sig || !/^(?:0|[1-9]\d*)$/.test(exp)) return false;
   const e = Number(exp);
-  if (!exp || !sig || !Number.isInteger(e) || e * 1000 < now) return false;
+  if (!Number.isSafeInteger(e) || e * 1000 < now) return false;
   return safeEqual(sig, signature(secret, key, e));
 }

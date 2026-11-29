@@ -55,7 +55,7 @@ export default async function BookPage({
   // Most of this page needs the book file (its chapters, collections, questions, audiobooks).
   const hasFile = available.read;
   const paper = book.kind === "paper" ? { byline: byline(book) || book.author || "", doi: book.doi, pmid: book.pmid } : null;
-  const [inCollections, marks, reread, audiobooks, textEdition, fromText, by, sign] = await Promise.all([
+  const [inCollections, marks, reread, audiobooks, textEdition, fromText, by, sharedCopies, sign] = await Promise.all([
     hasFile ? collectionsForBook(db, user.id, book.id) : Promise.resolve([]),
     listAnnotations(db, user.id, book.id),
     hasFile ? needsReread(db, user.id, book.id) : Promise.resolve([]),
@@ -65,6 +65,7 @@ export default async function BookPage({
       : Promise.resolve(null),
     hasFile && book.fileType === "pdf" && mayMakeTextEditions(user) ? pdfTextEditionForPage(db, user.id, book.id) : Promise.resolve(null),
     paper ? sharedBy(db, book) : Promise.resolve(null),
+    paper && user.role === "admin" ? copiesOf(db, [book.id]) : Promise.resolve(new Map<string, number>()),
     coverSigner(),
   ]);
   const count = (k: string) => marks.filter((a) => a.kind === k).length;
@@ -78,7 +79,7 @@ export default async function BookPage({
     : by
       ? { by }
       : user.role === "admin"
-        ? { owner: { on: book.sharePapers, readers: (await copiesOf(db, [book.id])).get(book.id) ?? 0 } }
+        ? { owner: { on: book.sharePapers, readers: sharedCopies.get(book.id) ?? 0 } }
         : undefined;
 
   const flowingId = fromText?.editionId ?? textEdition?.editionId ?? null;

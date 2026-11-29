@@ -222,7 +222,6 @@
 }
 
 .primary,
-.secondary,
 .listenIconBtn {
   display: inline-flex;
   align-items: center;
@@ -244,17 +243,6 @@
 .primary:hover {
   background-color: var(--accent-strong);
   color: var(--on-accent);
-}
-
-/* Ink text with an accent border: accent text on a raised card is under 4.5:1 in dark mode. */
-.secondary {
-  border: var(--border-hair) solid var(--accent);
-  color: var(--ink-900);
-}
-
-.secondary:hover {
-  background-color: var(--paper);
-  color: var(--ink-900);
 }
 
 /* Compact icon-only headphones button beside Continue (Listen is built-in by default). */

@@ -36,10 +36,9 @@ const weekLabel = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateStri
 export default async function StatsPage() {
   const user = await requireUser();
   const db = await getDb();
-  const books = await statsByBook(db, user.id);
-  const [weeks, { pillars, kinds }, chapterBooks, calendar, focus, wholeBooks] = await Promise.all([
+  const [{ books, pillars, kinds }, weeks, chapterBooks, calendar, focus, wholeBooks] = await Promise.all([
+    statsByBook(db, user.id).then(async (b) => ({ books: b, ...(await statsByPathSlot(db, user.id, b)) })),
     statsByWeek(db, user.id),
-    statsByPathSlot(db, user.id, books),
     chapterStatsByBook(db, user.id),
     readingCalendar(db, user.id),
     focusSessions(db, user.id),

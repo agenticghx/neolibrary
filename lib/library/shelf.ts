@@ -92,6 +92,15 @@ export async function listShelf(
     .orderBy(...SORTS[opts.sort ?? "recent"].order);
 }
 
+/** Lightweight count of books with a file on the reader's shelf (avoids loading all book rows). */
+export async function countShelfBooks(db: Db, ownerId: string): Promise<number> {
+  const [{ n }] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(books)
+    .where(and(eq(books.ownerId, ownerId), isNull(books.deletedAt), isNotNull(books.fileKey), isNull(books.editionOf)));
+  return n;
+}
+
 export class CollectionError extends Error {}
 
 export async function listCollections(db: Db, ownerId: string) {
@@ -121,14 +130,16 @@ export async function deleteCollection(db: Db, ownerId: string, id: string) {
 
 /** Puts a book in (or takes it out of) a collection; both must belong to the user. */
 export async function setInCollection(db: Db, ownerId: string, collectionId: string, bookId: string, inside: boolean) {
-  const [c] = await db
-    .select({ id: collections.id })
-    .from(collections)
-    .where(and(eq(collections.id, collectionId), eq(collections.ownerId, ownerId)));
-  const [b] = await db
-    .select({ id: books.id })
-    .from(books)
-    .where(isOwnBook(bookId, ownerId));
+  const [[c], [b]] = await Promise.all([
+    db
+      .select({ id: collections.id })
+      .from(collections)
+      .where(and(eq(collections.id, collectionId), eq(collections.ownerId, ownerId))),
+    db
+      .select({ id: books.id })
+      .from(books)
+      .where(isOwnBook(bookId, ownerId)),
+  ]);
   if (!c || !b) throw new CollectionError("Not found.");
   if (inside) await db.insert(collectionBooks).values({ collectionId, bookId }).onConflictDoNothing();
   else
@@ -138,14 +149,13 @@ export async function setInCollection(db: Db, ownerId: string, collectionId: str
 }
 
 export async function collectionsForBook(db: Db, ownerId: string, bookId: string) {
-  const all = await listCollections(db, ownerId);
-  const inside = new Set(
-    (
-      await db
-        .select({ id: collectionBooks.collectionId })
-        .from(collectionBooks)
-        .where(eq(collectionBooks.bookId, bookId))
-    ).map((r) => r.id),
-  );
+  const [all, rows] = await Promise.all([
+    listCollections(db, ownerId),
+    db
+      .select({ id: collectionBooks.collectionId })
+      .from(collectionBooks)
+      .where(eq(collectionBooks.bookId, bookId)),
+  ]);
+  const inside = new Set(rows.map((r) => r.id));
   return all.map((c) => ({ ...c, inside: inside.has(c.id) }));
 }

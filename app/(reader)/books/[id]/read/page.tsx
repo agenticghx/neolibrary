@@ -30,21 +30,22 @@ export default async function ReadPage({
 }) {
   const user = await requireUser();
   const db = await getDb();
-  const id = (await params).id;
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
   // M26 R4a: while a focus session runs, any other book sends the reader to the focused one. Checked here, in the
   // page, because the reader's layout is not run again when the command palette opens another book.
   // M26 R5: a whole-book focus lets both editions of the focused book open, and sends other books to its page.
-  const focus = await openFocus(db, user.id);
+  const [focus, found] = await Promise.all([
+    openFocus(db, user.id),
+    getBook(db, user.id, id, narrationOn(getSpeechModel, user)),
+  ]);
   const running = focus && isRunning(focus) ? await runningFocus(db, user.id) : null;
   const to = focusRedirect(await redirectInfo(db, user.id, running), `/books/${id}/read`);
   if (to) redirect(to);
   // A sitting (R3/R4) shows only the page; a whole-book focus (R5) is the ordinary reader, with its own line.
   const sitting = running?.kind === "sitting" ? running : null;
-  const found = await getBook(db, user.id, id, narrationOn(getSpeechModel, user));
   if (!found || !found.available.read || !found.book.fileType) notFound();
   const { book } = found;
   // ?at=<cfi> (e.g. from a search result) opens at that spot instead of the saved one.
-  const sp = await searchParams;
   const at = sp.at;
   // M25: a scanned PDF with a text edition (a book of its own), or that edition: the reader offers Scan | Text.
   // ?page=<n> opens the text edition at the marker of the scan's page n.

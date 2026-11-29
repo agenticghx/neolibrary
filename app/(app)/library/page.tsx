@@ -10,7 +10,8 @@ import { requireUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { coverSigner } from "@/lib/library/covers";
 import { libraryItems, notYetAvailable } from "@/lib/library/home";
-import { listCollections, listShelf, OLD_SHOWS, parseShow, parseSort, parseStatus, SHOWS, STATUSES, type ReadingStatus } from "@/lib/library/shelf";
+import { cachedListCollections } from "@/lib/library/request-cache";
+import { countShelfBooks, listShelf, OLD_SHOWS, parseShow, parseSort, parseStatus, SHOWS, STATUSES, type ReadingStatus } from "@/lib/library/shelf";
 import { addSampleBooksAction, deleteCollectionAction } from "../actions";
 import { Controls } from "./Controls";
 import { NewCollection } from "./NewCollection";
@@ -54,23 +55,23 @@ export default async function LibraryPage({
   const section: "all" | "papers" = show === "papers" ? "papers" : "all";
   // Has audio is a filter inside Books only.
   const audio = section === "all" && sp.audio === "1";
-  const collectionList = await listCollections(db, user.id);
+  const collectionList = await cachedListCollections(user.id);
   const active = collectionList.find((c) => c.id === sp.c) ?? null;
   const unfiltered = !sp.q && !active && section === "all" && status === "all" && !audio;
   const showWaiting = !sp.q && !active && !audio && section === "all" && (status === "all" || status === "want");
-  const [shelf, allRows, waitingRows, sign] = await Promise.all([
+  const filtered = show !== "all" || status !== "all" || audio;
+  const [shelf, totalCount, waitingRows, sign] = await Promise.all([
     listShelf(db, user.id, { sort, q: sp.q, collectionId: active?.id, show: section, status, audio }),
-    unfiltered ? Promise.resolve(null) : listShelf(db, user.id),
+    unfiltered ? Promise.resolve(null) : countShelfBooks(db, user.id),
     showWaiting ? notYetAvailable(db, user.id) : Promise.resolve([]),
     coverSigner(),
   ]);
-  const everything = allRows ?? shelf;
+  const totalBooks = totalCount ?? shelf.length;
   // Books (without Has audio) and Want to Read, with no search and no collection, end with the titles not available yet (D3, D5).
   const combined = await libraryItems(db, user.id, [...shelf, ...waitingRows], sign);
   const items = combined.slice(0, shelf.length);
   const waiting = combined.slice(shelf.length);
   const chipHref = (c?: string) => libraryHref({ show: section, status, audio, c, sort: sp.sort, q: sp.q });
-  const filtered = show !== "all" || status !== "all" || audio;
 
   return (
     <main className={styles.main}>
@@ -91,15 +92,15 @@ export default async function LibraryPage({
                   <span>{`${items.length} ${items.length === 1 ? "title" : "titles"}${audio ? " with audio" : ""}${waiting.length ? `, and ${waiting.length} not available yet` : ""}.`}</span>{" "}
                   <Link href="/library">Show the whole library</Link>
                 </>
-              : everything.length === 0
+              : totalBooks === 0
                 ? <>
                     Nothing here yet. Add your own DRM-free books on the <Link href="/import">Import</Link> page.
                   </>
-                : `${everything.length} ${everything.length === 1 ? "book" : "books"}.`}
+                : `${totalBooks} ${totalBooks === 1 ? "book" : "books"}.`}
           </p>
         </header>
       )}
-      {everything.length === 0 ? (
+      {totalBooks === 0 ? (
         <form action={addSampleBooksAction} className={styles.samples}>
           <p className={styles.samplesText}>
             No books to hand? Start with three free classics: <em>Frankenstein</em>, <em>Jekyll and Hyde</em> and{" "}
@@ -112,9 +113,9 @@ export default async function LibraryPage({
       ) : null}
 
       {/* Collections show even before the first book, so New collection (also in the sidebar) always works. */}
-      {everything.length || collectionList.length || sp.new === "collection" ? (
+      {totalBooks || collectionList.length || sp.new === "collection" ? (
         <section className={styles.browse} aria-label="Browse your library">
-          {everything.length ? (
+          {totalBooks ? (
             <Suspense>
               <Controls />
             </Suspense>

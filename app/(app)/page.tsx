@@ -26,13 +26,13 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const user = await requireUser();
   const db = await getDb();
   const sort = parseSort((await searchParams).sort);
-  const [shelf, waiting, opened, due] = await Promise.all([
+  const [shelf, waiting, opened, due, sign] = await Promise.all([
     listShelf(db, user.id, { sort }),
     notYetAvailable(db, user.id),
     continueBooks(db, user.id, 2),
     dueToday(user.id),
+    coverSigner(),
   ]);
-  const sign = await coverSigner();
   // One pass for both lists: the notes and audiobook look-ups run once.
   const waitingIds = new Set(waiting.map((b) => b.id));
   const [all, notes] = await Promise.all([

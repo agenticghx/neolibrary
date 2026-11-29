@@ -116,13 +116,6 @@
   font-size: var(--text-sm);
 }
 
-.meta {
-  color: var(--ink-500);
-  font-size: var(--text-sm);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-}
-
 .description {
   max-width: var(--measure-read);
   color: var(--ink-700);

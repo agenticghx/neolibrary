@@ -28,7 +28,13 @@ export function byteRange(header: string | null, size: number): [number, number]
  * playwright.config.ts), so that every test that plays audio runs past the
  * end of several answers and proves the browser asks for the rest in time.
  */
-export const MAX_RANGE = Number(process.env.FILES_MAX_RANGE_BYTES) > 0 ? Math.floor(Number(process.env.FILES_MAX_RANGE_BYTES)) : 8 * 1024 * 1024;
+/** Parses FILES_MAX_RANGE_BYTES into a finite positive integer byte cap (defaults to 8 MiB). */
+export function parseMaxRange(raw: string | undefined): number {
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 8 * 1024 * 1024;
+}
+
+export const MAX_RANGE = parseMaxRange(process.env.FILES_MAX_RANGE_BYTES);
 
 /**
  * The bytes to send for a request (end inclusive).
@@ -48,5 +54,6 @@ export function servedRange(header: string | null, size: number, max = MAX_RANGE
   const r = byteRange(header, size);
   if (!r || r === "invalid") return r;
   if (/^bytes=\d+-$/.test((header ?? "").trim())) return r;
-  return [r[0], Math.min(r[1], r[0] + max - 1)];
+  const limit = Number.isFinite(max) && max >= 1 ? Math.floor(max) : MAX_RANGE;
+  return [r[0], Math.min(r[1], r[0] + limit - 1)];
 }

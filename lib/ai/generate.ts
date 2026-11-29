@@ -24,7 +24,10 @@ export type Caps = { perBookUsd: number; perMonthUsd: number };
 
 /** Caps from settings: AI_CAP_… for text AI, VOICE_CAP_… for voice, IMAGE_CAP_… for pictures. $5 per book and $20 per month unless set. */
 export function capsFromEnv(env: Record<string, string | undefined> = process.env, prefix: "AI" | "VOICE" | "IMAGE" = "AI"): Caps {
-  const num = (v: string | undefined, d: number) => (v && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : d);
+  const num = (v: string | undefined, d: number) => {
+    const s = v?.trim();
+    return s && Number.isFinite(Number(s)) && Number(s) >= 0 ? Number(s) : d;
+  };
   return { perBookUsd: num(env[`${prefix}_CAP_PER_BOOK_USD`], 5), perMonthUsd: num(env[`${prefix}_CAP_PER_MONTH_USD`], 20) };
 }
 

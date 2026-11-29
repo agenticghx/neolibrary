@@ -210,11 +210,25 @@ describe("bringing back a removed note (M19)", () => {
     await restoreAnnotation(database.db, ownerId, a.id);
     expect(await history(database.db, ownerId, a.id)).toHaveLength(6);
 
+    // Symmetric to verify-outbox F8: an offline restore with its own changeId arriving when the note is already
+    // restored must be recorded under that id, so a stale replay after a later delete never resurrects the note.
+    const lateRestore = "1a2b3c4d-0000-4000-8000-0000000000ab";
+    await restoreAnnotation(database.db, ownerId, a.id, new Date(), lateRestore);
+    await deleteAnnotation(database.db, ownerId, a.id);
+    await restoreAnnotation(database.db, ownerId, a.id, new Date(), lateRestore); // stale outbox replay
+    expect(await listAnnotations(database.db, ownerId, bookId)).toEqual([]);
+    expect(await listRemovedAnnotations(database.db, ownerId)).toHaveLength(1);
+    await restoreAnnotation(database.db, ownerId, a.id); // leave live for the assertions below
+
     const { token } = await createInvite(database.db, { id: ownerId, email: "o@example.com", name: "O", role: "admin" });
     const other = (await acceptInvite(database.db, token, { email: "x@example.com", name: "X", password: "long enough pw" })).id;
     await deleteAnnotation(database.db, ownerId, a.id);
     await expect(restoreAnnotation(database.db, other, a.id)).rejects.toThrow("not found");
     expect(await listRemovedAnnotations(database.db, other)).toEqual([]);
     await expect(restoreAnnotation(database.db, ownerId, "00000000-0000-4000-8000-000000000000")).rejects.toThrow("not found");
+    // Edge limits (0, negative, NaN) never crash SQL LIMIT
+    expect(await listRemovedAnnotations(database.db, ownerId, 0)).toEqual([]);
+    expect(await listRemovedAnnotations(database.db, ownerId, -5)).toEqual([]);
+    expect(await listRemovedAnnotations(database.db, ownerId, Number.NaN)).toHaveLength(1);
   });
 });
