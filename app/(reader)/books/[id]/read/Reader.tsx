@@ -171,6 +171,8 @@ export function Reader(props: {
   // A PDF's number of pages (each page is a section), for "Go to page" (M20); 0 for an EPUB.
   const [pageCount, setPageCount] = useState(0);
   const [panel, setPanel] = useState<ReaderPanel>("none");
+  // Study Wave 2: optional prefilled question when opened via SelectionBar -> Ask.
+  const [askSeed, setAskSeed] = useState<{ key: number; question: string }>({ key: 0, question: "" });
   // X-ray on the page (M32 X2): the name whose card is open, the names on the screen, and each chapter's marks
   // (fetched once, drawn on its overlay).
   const [xrayCard, setXrayCard] = useState<string | null>(null);
@@ -1365,7 +1367,10 @@ export function Reader(props: {
         ) : null}
         {panel === "ask" ? (
           <AskPanel
+            key={askSeed.key}
             bookId={props.bookId}
+            cfi={where.cfi}
+            initialQuestion={askSeed.question}
             onTab={setPanel}
             badges={props.studyBadges}
             onGo={(cfi, close) => {
@@ -1462,6 +1467,12 @@ export function Reader(props: {
             setRewriteAt(selection.cfi);
             clearSelection();
             setPanel("rewrite");
+          }}
+          onAsk={() => {
+            const snippet = selection.exact.replace(/\s+/g, " ").trim().slice(0, 140);
+            setAskSeed((prev) => ({ key: prev.key + 1, question: `What does the book say about “${snippet}”?` }));
+            clearSelection();
+            setPanel("ask");
           }}
           onClose={clearSelection}
           onBusy={onSelectionBusy}

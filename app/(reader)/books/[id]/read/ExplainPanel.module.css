@@ -104,3 +104,19 @@
 .earlier > summary {
   cursor: pointer;
 }
+
+.mastery {
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-hair) solid var(--rule);
+  border-radius: var(--radius-md);
+  background-color: var(--paper);
+  color: var(--ink-700);
+  font-size: var(--text-xs);
+  line-height: var(--leading-ui);
+}
+
+.mastery[data-mastered="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+}

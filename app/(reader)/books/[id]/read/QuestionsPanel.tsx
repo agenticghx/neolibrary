@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { STYLE_NAMES, type Style } from "@/lib/library/levels";
 import { StudyHeader, VISITOR_TABS, type StudyBadges, type StudyTab } from "./StudyTabs";
 import type { QuestionsView } from "@/lib/library/questions";
@@ -28,6 +29,7 @@ export function QuestionsPanel({ bookId, cfi, onTab, visitor = false, badges }: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shown, setShown] = useState<Set<number>>(new Set());
+  const [filter, setFilter] = useState<"all" | "missed" | "todo">("all");
   const [at] = useState(cfi);
 
   const show = useCallback((res: Response, body: Data & { error?: string }) => {
@@ -108,6 +110,12 @@ export function QuestionsPanel({ bookId, cfi, onTab, visitor = false, badges }: 
   const markOf = (i: number) => (bank && data ? data.marks[`${bank.id}:${i}`] : undefined);
   const right = bank?.questions.filter((q) => markOf(q.index) === true).length ?? 0;
   const wrong = bank?.questions.filter((q) => markOf(q.index) === false).length ?? 0;
+  const todo = (bank?.questions.length ?? 0) - right - wrong;
+  const visibleQuestions = (bank?.questions ?? []).filter((q) => {
+    if (filter === "missed") return markOf(q.index) === false;
+    if (filter === "todo") return markOf(q.index) === undefined;
+    return true;
+  });
 
   return (
     <section className={styles.panel} aria-label="Test yourself">
@@ -143,12 +151,31 @@ export function QuestionsPanel({ bookId, cfi, onTab, visitor = false, badges }: 
       {data && bank ? (
         <>
           <p className={styles.score} aria-live="polite" data-testid="question-score">
-            {right} right · {wrong} wrong · {bank.questions.length - right - wrong} to go
+            {right} right · {wrong} wrong · {todo} to go
           </p>
+          {!visitor ? (
+            <p className={styles.reviewHint}>
+              These questions join tomorrow’s <Link href="/review">Daily review</Link> automatically.
+            </p>
+          ) : null}
+          {right > 0 || wrong > 0 ? (
+            <div className={styles.questionFilters} role="group" aria-label="Filter questions">
+              <button type="button" className={styles.filterPill} aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
+                All ({bank.questions.length})
+              </button>
+              <button type="button" className={styles.filterPill} aria-pressed={filter === "missed"} onClick={() => setFilter("missed")}>
+                Missed ({wrong})
+              </button>
+              <button type="button" className={styles.filterPill} aria-pressed={filter === "todo"} onClick={() => setFilter("todo")}>
+                To go ({todo})
+              </button>
+            </div>
+          ) : null}
           <aside className={`${styles.machine} ${styles.machineNoted}`} aria-label="Machine-written questions" data-testid="questions">
             <p className={styles.machineLabel}>Question bank · written by {data.fake ? "the test AI" : "AI"}</p>
-            <ol className={styles.questions}>
-              {bank.questions.map((q) => {
+            {visibleQuestions.length ? (
+              <ol className={styles.questions}>
+                {visibleQuestions.map((q) => {
                 const m = markOf(q.index);
                 return (
                   <li key={q.index} className={styles.question}>
@@ -174,7 +201,12 @@ export function QuestionsPanel({ bookId, cfi, onTab, visitor = false, badges }: 
                   </li>
                 );
               })}
-            </ol>
+              </ol>
+            ) : (
+              <p className={styles.hint}>
+                {filter === "missed" ? "No missed questions in this chapter." : "Every question in this chapter has been marked."}
+              </p>
+            )}
             <AiNote ste={bank.ste} provenance={bank.provenance} />
           </aside>
           <div className={styles.versionRow}>

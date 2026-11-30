@@ -11,11 +11,13 @@ import {
   AskError,
   AskNotFound,
   buildAskRequest,
+  chapterIndexFromCfi,
   cleanQuestion,
   cut,
   estimateAsk,
   findPassages,
   latestAsk,
+  listAsks,
   MAX_PASSAGE_CHARS,
   MAX_PASSAGES,
   orQuery,
@@ -209,5 +211,29 @@ describe("asking a book, in the database (M21)", () => {
     // About 3,500 tokens in and 2,000 out at the fake's prices ($4 and $20 per million).
     expect(estimate).toBeGreaterThan(0.04);
     expect(estimate).toBeLessThan(0.07);
+  });
+
+  it("lists multiple past questions newest-first and parses chapter index from CFI (Study Wave 2)", async () => {
+    expect(chapterIndexFromCfi("epubcfi(/6/14!/4/2)")).toBe(6);
+    expect(chapterIndexFromCfi("epubcfi(/6/2)")).toBe(0);
+    expect(chapterIndexFromCfi("not-a-cfi")).toBeNull();
+
+    const model = new FakeModel();
+    const t1 = new Date("2026-11-30T10:00:00Z");
+    const t2 = new Date("2026-11-30T10:05:00Z");
+    await askBook(database.db, model, ownerId, { bookId: jekyll, question: "What was his rugged countenance like?" }, { now: () => t1 });
+    await askBook(
+      database.db,
+      model,
+      ownerId,
+      { bookId: jekyll, question: "Who is Mr. Utterson?", preferCfi: "epubcfi(/6/4!/4/2)" },
+      { now: () => t2 },
+    );
+    const history = await listAsks(database.db, ownerId, jekyll);
+    expect(history).toHaveLength(2);
+    expect(history[0].question).toBe("Who is Mr. Utterson?");
+    expect(history[1].question).toBe("What was his rugged countenance like?");
+    expect(history[0].passages.length).toBeGreaterThan(0);
+    expect(history[1].passages.length).toBeGreaterThan(0);
   });
 });
