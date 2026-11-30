@@ -218,6 +218,15 @@
     --machine-ink: #d3c9b6;
     --machine-bg: #2a2a3a;
     --machine-rule: #a796bb;
+    --gn-org: #7fb3a8;
+    --gn-person: #d6a26a;
+    --gn-money: #d9b36c;
+    --gn-family: #ad9ad6;
+    --gn-gk: #d08ce8;
+    --gn-partner: #8e9ea3;
+    --gn-derived: #7d8a8a;
+    --gn-warn: #e08a7a;
+    --gn-hl: #2c3e46;
     --cover-navy: #2a4459;
     --cover-green: #346659;
     --cover-ink: #f0e8d8;
@@ -398,6 +407,15 @@
   --machine-ink: #d3c9b6;
   --machine-bg: #2a2a3a;
   --machine-rule: #a796bb;
+  --gn-org: #7fb3a8;
+  --gn-person: #d6a26a;
+  --gn-money: #d9b36c;
+  --gn-family: #ad9ad6;
+  --gn-gk: #d08ce8;
+  --gn-partner: #8e9ea3;
+  --gn-derived: #7d8a8a;
+  --gn-warn: #e08a7a;
+  --gn-hl: #2c3e46;
   --cover-navy: #2a4459;
   --cover-green: #346659;
   --cover-ink: #f0e8d8;
@@ -669,6 +687,15 @@
 /* E-ink at night: white ink on black. */
 .theme-eink-night {
   color-scheme: dark;
+  --gn-org: #d0d0d0;
+  --gn-person: #bcbcbc;
+  --gn-money: #a8a8a8;
+  --gn-family: #b4b4b4;
+  --gn-gk: #c4c4c4;
+  --gn-partner: #9a9a9a;
+  --gn-derived: #888;
+  --gn-warn: #dcdcdc;
+  --gn-hl: #2a2a2a;
   --paper: #000;
   --paper-raised: #141414;
   --paper-sunken: #262626;

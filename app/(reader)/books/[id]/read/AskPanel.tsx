@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { AskResult, AskView, PassageView } from "@/lib/library/ask";
-import { StudyTabs, type StudyTab } from "./StudyTabs";
+import { StudyHeader, type StudyBadges, type StudyTab } from "./StudyTabs";
 import own from "./AskPanel.module.css";
 import styles from "./reader.module.css";
 import { aiFetch } from "@/lib/own-keys";
@@ -19,7 +19,7 @@ const PHONE = "(width <= 48rem)";
  * citation a link to its passage. Three looks, as the design rules ask: the question in the reader's italic serif,
  * the answer machine-written (tinted, dashed rule, labelled, with model, date and cost), the passages in book serif.
  */
-export function AskPanel({ bookId, onTab, onGo }: { bookId: string; onTab: (tab: StudyTab) => void; onGo: (cfi: string, close: boolean) => void }) {
+export function AskPanel({ bookId, onTab, onGo, badges }: { bookId: string; onTab: (tab: StudyTab) => void; onGo: (cfi: string, close: boolean) => void; badges?: StudyBadges }) {
   const [data, setData] = useState<Data | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState<AskView | null>(null);
@@ -77,8 +77,7 @@ export function AskPanel({ bookId, onTab, onGo }: { bookId: string; onTab: (tab:
 
   return (
     <section className={styles.panel} aria-label="Ask this book">
-      <p className={styles.panelTitle}>Ask this book</p>
-      <StudyTabs current="ask" onPick={onTab} />
+      <StudyHeader title="Ask this book" current="ask" onPick={onTab} badges={badges} />
       <form
         className={own.form}
         onSubmit={(e) => {

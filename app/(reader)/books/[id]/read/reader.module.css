@@ -266,7 +266,7 @@
   }
 
   .stageSide.stagePanel {
-    grid-template-columns: var(--space-8) minmax(0, 1fr) var(--space-8) minmax(0, var(--side-track, 1fr)) 22rem;
+    grid-template-columns: var(--space-8) minmax(0, 1fr) var(--space-8) minmax(0, 1fr) 22rem;
   }
 
   .stage > .panel:not(.panelLeft) {
@@ -275,10 +275,16 @@
     z-index: var(--z-raised);
     grid-row: 1;
     grid-column: 4;
-    align-self: start;
+    align-self: stretch;
     width: auto;
-    max-height: calc(100% - var(--space-3) * 2);
-    margin: var(--space-3) var(--space-3) var(--space-3) 0;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    border-top: 0;
+    border-right: 0;
+    border-bottom: 0;
+    border-radius: 0;
+    box-shadow: none;
   }
 
   .stageSide.stagePanel > .panel:not(.panelLeft) {
@@ -299,7 +305,27 @@
   }
 
   .stageSide.stageRail.stagePanel {
-    grid-template-columns: var(--space-8) minmax(0, 1fr) var(--space-8) minmax(0, var(--side-track, 1fr)) 22rem var(--rail-width);
+    grid-template-columns: var(--space-8) minmax(0, 1fr) var(--space-8) minmax(0, 1fr) 22rem var(--rail-width);
+  }
+
+  /* Medium desktop windows (769px–1152px): swap Study/side panel into the Rewritten column so the book never squishes. */
+  @media (width <= 72rem) {
+    .stageSide.stagePanel {
+      grid-template-columns: var(--space-8) minmax(0, 1fr) var(--space-8) 22rem;
+    }
+
+    .stageSide.stageRail.stagePanel {
+      grid-template-columns: var(--space-8) minmax(0, 1fr) var(--space-8) 22rem var(--rail-width);
+    }
+
+    .stageSide.stagePanel > .rewritten,
+    .stageSide.stagePanel > .sideDivider {
+      display: none;
+    }
+
+    .stageSide.stagePanel > .panel:not(.panelLeft) {
+      grid-column: 4;
+    }
   }
 
   .stage.stageRail {

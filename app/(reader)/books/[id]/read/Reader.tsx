@@ -6,6 +6,7 @@ import type { Annotation, Color } from "@/lib/library/annotations";
 import { describeRefused } from "@/lib/outbox";
 import { downloadBook, downloadedWords } from "@/lib/reader/download";
 import type { BookPaceData } from "@/lib/reader/reading-speed";
+import type { StudyBadges } from "./StudyTabs";
 import type { CrossLink } from "@/lib/library/crosslinks";
 import { type Sticker } from "@/lib/library/stickers";
 import { CrossLinksPanel } from "./CrossLinksPanel";
@@ -121,6 +122,8 @@ export function Reader(props: {
   figures?: ReaderFigure[];
   /** Adaptive Bayesian reading pace data (chapter word counts, complexity multipliers, and personal prior). */
   paceData?: BookPaceData | null;
+  /** Quiet cached counts for the 6 Study tabs (Option A). */
+  studyBadges?: StudyBadges;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -1355,15 +1358,16 @@ export function Reader(props: {
         ) : null}
 
         {panel === "know" && where.cfi ? (
-          <NeedToKnowPanel key={where.chapter} bookId={props.bookId} cfi={where.cfi} onTab={setPanel} visitor={Boolean(props.visitor)} />
+          <NeedToKnowPanel key={where.chapter} bookId={props.bookId} cfi={where.cfi} onTab={setPanel} visitor={Boolean(props.visitor)} badges={props.studyBadges} />
         ) : null}
         {panel === "questions" && where.cfi ? (
-          <QuestionsPanel key={where.chapter} bookId={props.bookId} cfi={where.cfi} onTab={setPanel} visitor={Boolean(props.visitor)} />
+          <QuestionsPanel key={where.chapter} bookId={props.bookId} cfi={where.cfi} onTab={setPanel} visitor={Boolean(props.visitor)} badges={props.studyBadges} />
         ) : null}
         {panel === "ask" ? (
           <AskPanel
             bookId={props.bookId}
             onTab={setPanel}
+            badges={props.studyBadges}
             onGo={(cfi, close) => {
               void view.current?.goTo(cfi);
               if (close) setPanel("none");
@@ -1372,15 +1376,15 @@ export function Reader(props: {
         ) : null}
 
         {panel === "explain" && where.cfi ? (
-          <ExplainPanel key={where.chapter} bookId={props.bookId} readerId={props.readerId} cfi={where.cfi} onTab={setPanel} onGo={(cfi, close) => { void view.current?.goTo(cfi); if (close) setPanel("none"); }} onSaved={() => void reload()} />
+          <ExplainPanel key={where.chapter} bookId={props.bookId} readerId={props.readerId} cfi={where.cfi} onTab={setPanel} badges={props.studyBadges} onGo={(cfi, close) => { void view.current?.goTo(cfi); if (close) setPanel("none"); }} onSaved={() => void reload()} />
         ) : null}
 
         {panel === "xray" && where.cfi ? (
-          <XrayPanel bookId={props.bookId} cfi={where.cfi} onPage={onPage} onTab={setPanel} onGo={(cfi) => void view.current?.goTo(cfi)} onGenealogy={openGenealogy} />
+          <XrayPanel bookId={props.bookId} cfi={where.cfi} onPage={onPage} onTab={setPanel} badges={props.studyBadges} onGo={(cfi) => void view.current?.goTo(cfi)} onGenealogy={openGenealogy} />
         ) : null}
 
         {panel === "genealogy" && where.cfi ? (
-          <GenealogyPanel bookId={props.bookId} cfi={where.cfi} onTab={setPanel} onOpen={(data, v, focus) => setGenealogy({ data, view: v, focus })} />
+          <GenealogyPanel bookId={props.bookId} cfi={where.cfi} onTab={setPanel} badges={props.studyBadges} onOpen={(data, v, focus) => setGenealogy({ data, view: v, focus })} />
         ) : null}
 
         {panel === "links" ? <CrossLinksPanel links={links} /> : null}

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { VoiceRecorder } from "@/components/notes/VoiceRecorder";
 import type { Attempt, Item } from "@/lib/library/explain-back";
-import { StudyTabs, type StudyTab } from "./StudyTabs";
+import { StudyHeader, type StudyBadges, type StudyTab } from "./StudyTabs";
 import own from "./ExplainPanel.module.css";
 import styles from "./reader.module.css";
 import { aiFetch, voiceFetch } from "@/lib/own-keys";
@@ -40,6 +40,7 @@ export function ExplainPanel({
   onTab,
   onGo,
   onSaved,
+  badges,
 }: {
   bookId: string;
   readerId?: string;
@@ -48,6 +49,7 @@ export function ExplainPanel({
   onGo: (cfi: string, close: boolean) => void;
   /** A note was added (the summary, or a spoken one): the reader's notes are read again, so Notes shows it. */
   onSaved: () => void;
+  badges?: StudyBadges;
 }) {
   const [data, setData] = useState<Data | null>(null);
   const [summary, setSummary] = useState("");
@@ -134,8 +136,7 @@ export function ExplainPanel({
 
   return (
     <section className={styles.panel} aria-label="Explain it back">
-      <p className={styles.panelTitle}>Explain it back</p>
-      <StudyTabs current="explain" onPick={onTab} />
+      <StudyHeader title="Explain it back" current="explain" onPick={onTab} badges={badges} />
       {data ? <p className={own.part}>{data.chapter.label || "This part"}</p> : null}
       <form
         className={own.form}

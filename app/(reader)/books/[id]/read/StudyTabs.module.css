@@ -3,16 +3,46 @@
  * has (about 19rem inside), and the row then pushed the whole panel sideways. An odd last tab takes a row of its own.
  * Each label stays on one line. When the panel is too narrow for two labels side by side (a phone, a narrow window:
  * "Need to know" ran into "Test yourself" until 2026-11-09), each tab takes a row of its own instead.
- * The rest of their look is in reader.module.css.
+ *
+ * Option A: sticky header keeps the title and tabs pinned while scrolling long X-Ray or Genealogy lists, and
+ * data-badge renders quiet cached counts via ::after without altering accessible tab text.
  */
+.header {
+  position: sticky;
+  top: calc(var(--space-5) * -1);
+  z-index: var(--z-raised);
+  display: grid;
+  gap: var(--space-3);
+  margin: calc(var(--space-5) * -1) calc(var(--space-5) * -1) 0;
+  padding: var(--space-5) var(--space-5) var(--space-3);
+  border-bottom: var(--border-hair) solid var(--rule);
+  background-color: var(--paper-raised);
+}
+
 .tabs[role="tablist"] {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(max(7.5rem, 45%), 1fr)); /* "Explain it back" needs 6.75rem */
 }
 
 .tabs .tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
   padding-inline: var(--space-2);
   white-space: nowrap;
+}
+
+.tabs .tab[data-badge]::after {
+  content: attr(data-badge);
+  padding: 0 var(--space-1);
+  border: var(--border-hair) solid var(--rule);
+  border-radius: var(--radius-pill);
+  background-color: var(--paper);
+  color: var(--accent);
+  font-size: var(--text-chart-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-ui);
 }
 
 .tabs .tab:last-child:nth-child(odd) {

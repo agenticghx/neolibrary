@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { STYLE_NAMES, type Style } from "@/lib/library/levels";
-import { StudyTabs, VISITOR_TABS, type StudyTab } from "./StudyTabs";
+import { StudyHeader, VISITOR_TABS, type StudyBadges, type StudyTab } from "./StudyTabs";
 import type { QuestionsView } from "@/lib/library/questions";
 import styles from "./reader.module.css";
 import { AiNote } from "./AiNote";
@@ -23,7 +23,7 @@ const usd = (n: number) => (n < 0.01 ? "under $0.01" : `about $${n.toFixed(2)}`)
  * Question bank for the chapter being read (M6): answers stay hidden until
  * asked for; the reader marks each one right or wrong.
  */
-export function QuestionsPanel({ bookId, cfi, onTab, visitor = false }: { bookId: string; cfi: string; onTab: (tab: StudyTab) => void; visitor?: boolean }) {
+export function QuestionsPanel({ bookId, cfi, onTab, visitor = false, badges }: { bookId: string; cfi: string; onTab: (tab: StudyTab) => void; visitor?: boolean; badges?: StudyBadges }) {
   const [data, setData] = useState<Data | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -111,8 +111,7 @@ export function QuestionsPanel({ bookId, cfi, onTab, visitor = false }: { bookId
 
   return (
     <section className={styles.panel} aria-label="Test yourself">
-      <p className={styles.panelTitle}>Test yourself</p>
-      <StudyTabs current="questions" onPick={onTab} only={visitor ? VISITOR_TABS : undefined} />
+      <StudyHeader title="Test yourself" current="questions" onPick={onTab} only={visitor ? VISITOR_TABS : undefined} badges={badges} />
       {!data && !error ? <p className={styles.hint}>Finding the chapter…</p> : null}
       {data ? (
         <p className={styles.groupLabel}>
