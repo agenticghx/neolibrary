@@ -1229,8 +1229,8 @@ async function showFacingPair(page: Page) {
   await expect.poll(() => sidesShowing(page)).toBeGreaterThan(0);
   for (let i = 0; i < 3 && (await sidesShowing(page)) < 2; i++) {
     const at = (await reader(page).getAttribute("data-cfi")) ?? "";
-    const label = (await page.locator('[aria-label$="% read"]').getAttribute("aria-label")) ?? "";
-    await page.getByRole("button", { name: label.startsWith("100") ? "Previous page" : "Next page" }).click();
+    const pct = (await page.locator('[aria-label$="% read"]').getAttribute("data-percent")) ?? "";
+    await page.getByRole("button", { name: pct === "100" ? "Previous page" : "Next page" }).click();
     await expect(reader(page)).not.toHaveAttribute("data-cfi", at);
     await expect.poll(() => sidesShowing(page)).toBeGreaterThan(0);
   }
@@ -1891,7 +1891,7 @@ test("Contents goes to a page of a PDF and a percentage of an EPUB", async ({ pa
   await expect(reader(page)).toHaveAttribute("data-cfi", /^epubcfi\(\/6\/2\)/);
 
   await openJekyll(page);
-  const percentRead = async () => Number(/^(\d+)%/.exec((await page.locator("footer [aria-label$='% read']").textContent()) ?? "")?.[1]);
+  const percentRead = async () => Number((await page.locator("footer [aria-label$='% read']").getAttribute("data-percent")) ?? "NaN");
   await page.getByRole("button", { name: "Contents" }).click();
   const percentBox = contents.getByLabel("Go to a percentage of the book");
   await percentBox.fill("101");
