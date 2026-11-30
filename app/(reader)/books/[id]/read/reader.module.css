@@ -520,6 +520,10 @@
   color: var(--ink-900);
 }
 
+.paceShort {
+  display: none;
+}
+
 .footRight {
   display: flex;
   align-items: center;
@@ -1822,12 +1826,19 @@
     padding: var(--space-2) var(--space-3);
   }
 
-  .scanPageWord {
+  .scanPageWord,
+  .paceFull {
     display: none;
   }
 
-  .scanPageShort {
+  .scanPageShort,
+  .paceShort {
     display: inline;
+  }
+
+  .footRight {
+    gap: var(--space-2);
+    min-width: 0;
   }
 
   .progress {

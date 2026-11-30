@@ -286,34 +286,60 @@ export function formatMinutesLeft(minutes: number): string {
   return m > 0 ? `${h}h ${m}m` : `${h}h`;
 }
 
-/** Build the Option A cycle label for the reader footer. */
+/** Format remaining minutes compactly for narrow phone footers: "<1m", "7m", "1h12m", "2h". */
+export function formatMinutesShort(minutes: number): string {
+  if (!Number.isFinite(minutes) || minutes <= 0 || minutes < 1) return "<1m";
+  const rounded = Math.round(minutes);
+  if (rounded < 60) return `${rounded}m`;
+  const h = Math.floor(rounded / 60);
+  const m = rounded % 60;
+  return m > 0 ? `${h}h${m}m` : `${h}h`;
+}
+
+/** Build the Option A cycle label (desktop full + phone compact) for the reader footer. */
 export function formatPaceDisplay(
   mode: PaceDisplayMode,
   percent: number,
   pace: PaceSnapshot | null,
-): { text: string; activeMode: PaceDisplayMode } {
+): { text: string; shortText: string; activeMode: PaceDisplayMode } {
   if (mode === "percent" || !pace) {
-    return { text: `${percent}%`, activeMode: "percent" };
+    return { text: `${percent}%`, shortText: `${percent}%`, activeMode: "percent" };
   }
   if (mode === "wpm") {
-    return { text: `${pace.baseWpm} wpm`, activeMode: "wpm" };
+    return { text: `${pace.baseWpm} wpm`, shortText: `${pace.baseWpm} wpm`, activeMode: "wpm" };
   }
   if (mode === "chapter") {
     if (pace.chapterMinutesLeft !== null) {
-      if (percent >= 100 || pace.chapterMinutesLeft === 0) return { text: "End of chapter", activeMode: "chapter" };
-      return { text: `${formatMinutesLeft(pace.chapterMinutesLeft)} left in chapter`, activeMode: "chapter" };
+      if (percent >= 100 || pace.chapterMinutesLeft === 0) {
+        return { text: "End of chapter", shortText: "End", activeMode: "chapter" };
+      }
+      return {
+        text: `${formatMinutesLeft(pace.chapterMinutesLeft)} left in chapter`,
+        shortText: `${formatMinutesShort(pace.chapterMinutesLeft)} ch`,
+        activeMode: "chapter",
+      };
     }
     if (pace.bookMinutesLeft !== null) {
-      return { text: `${formatMinutesLeft(pace.bookMinutesLeft)} left in book`, activeMode: "book" };
+      return {
+        text: `${formatMinutesLeft(pace.bookMinutesLeft)} left in book`,
+        shortText: `${formatMinutesShort(pace.bookMinutesLeft)} left`,
+        activeMode: "book",
+      };
     }
-    return { text: `${percent}%`, activeMode: "percent" };
+    return { text: `${percent}%`, shortText: `${percent}%`, activeMode: "percent" };
   }
   // mode === "book"
   if (pace.bookMinutesLeft !== null) {
-    if (percent >= 100 || pace.bookMinutesLeft === 0) return { text: "Finished", activeMode: "book" };
-    return { text: `${formatMinutesLeft(pace.bookMinutesLeft)} left in book`, activeMode: "book" };
+    if (percent >= 100 || pace.bookMinutesLeft === 0) {
+      return { text: "Finished", shortText: "Done", activeMode: "book" };
+    }
+    return {
+      text: `${formatMinutesLeft(pace.bookMinutesLeft)} left in book`,
+      shortText: `${formatMinutesShort(pace.bookMinutesLeft)} left`,
+      activeMode: "book",
+    };
   }
-  return { text: `${percent}%`, activeMode: "percent" };
+  return { text: `${percent}%`, shortText: `${percent}%`, activeMode: "percent" };
 }
 
 const MODE_ORDER: PaceDisplayMode[] = ["chapter", "book", "percent", "wpm"];

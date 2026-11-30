@@ -149,7 +149,7 @@ describe("Option A formatting & mode cycling", () => {
     expect(formatPaceDisplay("percent", 42, snap).text).toBe("42%");
     expect(formatPaceDisplay("wpm", 42, snap).text).toBe("226 wpm");
 
-    expect(formatPaceDisplay("chapter", 42, null)).toEqual({ text: "42%", activeMode: "percent" });
+    expect(formatPaceDisplay("chapter", 42, null)).toEqual({ text: "42%", shortText: "42%", activeMode: "percent" });
     expect(nextPaceDisplayMode("chapter", null)).toBe("percent");
   });
 });

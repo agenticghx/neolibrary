@@ -58,7 +58,7 @@ export function ReaderFoot(props: {
   const { where, percent, pace = null, links, panel, setPanel, scanPage, listening, setListening, stopListening, dismissSelection } = props;
   const mode = useSyncExternalStore<PaceDisplayMode>(subscribePaceMode, readPaceMode, () => "chapter");
 
-  const { text: paceText, activeMode } = formatPaceDisplay(mode, percent, pace);
+  const { text: paceText, shortText: paceShortText, activeMode } = formatPaceDisplay(mode, percent, pace);
   const cyclePace = () => {
     const next = nextPaceDisplayMode(activeMode, pace);
     try {
@@ -128,7 +128,10 @@ export function ReaderFoot(props: {
           title="Click to switch reading pace readout"
           onClick={cyclePace}
         >
-          {paceText}
+          <span className={styles.paceFull}>{paceText}</span>
+          <span className={styles.paceShort} aria-hidden="true">
+            {paceShortText}
+          </span>
         </button>
       </span>
     </footer>
