@@ -501,8 +501,23 @@
   text-overflow: ellipsis;
 }
 
-.percent {
+.paceButton {
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background-color: transparent;
+  color: var(--ink-500);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
   text-align: right;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.paceButton:hover {
+  background-color: var(--paper-sunken);
+  color: var(--ink-900);
 }
 
 .footRight {

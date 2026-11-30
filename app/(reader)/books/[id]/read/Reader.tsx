@@ -5,6 +5,7 @@ import { usePlayer } from "@/components/player/PlayerProvider";
 import type { Annotation, Color } from "@/lib/library/annotations";
 import { describeRefused } from "@/lib/outbox";
 import { downloadBook, downloadedWords } from "@/lib/reader/download";
+import type { BookPaceData } from "@/lib/reader/reading-speed";
 import type { CrossLink } from "@/lib/library/crosslinks";
 import { type Sticker } from "@/lib/library/stickers";
 import { CrossLinksPanel } from "./CrossLinksPanel";
@@ -118,6 +119,8 @@ export function Reader(props: {
   citations?: ReaderCitations | null;
   /** M41 R6: a paper's figures redrawn cleanly (lib/library/figure-redraws.ts), for Aa > Figures; empty for most books. */
   figures?: ReaderFigure[];
+  /** Adaptive Bayesian reading pace data (chapter word counts, complexity multipliers, and personal prior). */
+  paceData?: BookPaceData | null;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -235,7 +238,15 @@ export function Reader(props: {
     closePanels: () => setPanel("none"),
     reload,
   });
-  const tracker = useReadingTracker(props.bookId, listening, focusReport, !props.visitor);
+  const tracker = useReadingTracker(
+    props.bookId,
+    listening,
+    focusReport,
+    !props.visitor,
+    props.paceData ?? null,
+    props.initialFraction,
+    panel !== "none",
+  );
   const trackerRef = useRef(tracker);
   useEffect(() => {
     trackerRef.current = tracker;
@@ -647,6 +658,7 @@ export function Reader(props: {
             CFI.collapse(cfi),
             visibleText.current,
             chapterKey ? { key: chapterKey, label, position: d.fraction } : undefined,
+            d.fraction,
           );
           pending.current = { ...d, cfi };
           if (timer.current) clearTimeout(timer.current);
@@ -1411,6 +1423,7 @@ export function Reader(props: {
       <ReaderFoot
         where={where}
         percent={percent}
+        pace={tracker.pace}
         links={links}
         panel={panel}
         setPanel={setPanel}
