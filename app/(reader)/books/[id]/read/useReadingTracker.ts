@@ -170,15 +170,9 @@ export function useReadingTracker(
       s.inputSincePage = true;
     };
     const hidden = () => {
-      if (document.visibilityState === "hidden") {
-        rollbackIdleTail();
-        flush(true);
-      }
+      if (document.visibilityState === "hidden") flush(true);
     };
-    const leave = () => {
-      rollbackIdleTail();
-      flush(true);
-    };
+    const leave = () => flush(true);
     window.addEventListener("keydown", active);
     window.addEventListener("pointerdown", active);
     document.addEventListener("visibilitychange", hidden);
