@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { KIND_LABELS, type XrayList, type XrayListEntry } from "@/lib/library/xray";
 import type { XraySummary } from "@/lib/library/xray-read";
-import { StudyTabs, type StudyTab } from "./StudyTabs";
+import { StudyHeader, type StudyBadges, type StudyTab } from "./StudyTabs";
 import { Trail, XrayEntryCard } from "./XrayEntryCard";
 import styles from "./reader.module.css";
 import own from "./XrayPanel.module.css";
@@ -34,6 +34,7 @@ export function XrayPanel({
   onTab,
   onGo,
   onGenealogy,
+  badges,
 }: {
   bookId: string;
   cfi: string;
@@ -43,6 +44,7 @@ export function XrayPanel({
   onGo: (cfi: string) => void;
   /** M43 S3: a name's family tree or life, when the book's genealogy has it. */
   onGenealogy?: (name: string, view: GenealogyTop) => void;
+  badges?: StudyBadges;
 }) {
   const [data, setData] = useState<(XrayList & { fake?: boolean }) | null>(null);
   const [tick, setTick] = useState(0);
@@ -141,8 +143,7 @@ export function XrayPanel({
 
   return (
     <section className={styles.panel} aria-label="Who & what">
-      <p className={styles.panelTitle}>Who &amp; what</p>
-      <StudyTabs current="xray" onPick={onTab} />
+      <StudyHeader title="Who & what" current="xray" onPick={onTab} badges={badges} />
       {!data && !error ? <p className={styles.hint}>Reading the book’s names…</p> : null}
       {error ? (
         <p className={styles.formError} role="alert">

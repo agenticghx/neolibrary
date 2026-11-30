@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { STYLE_NAMES, type Style } from "@/lib/library/levels";
-import { StudyTabs, VISITOR_TABS, type StudyTab } from "./StudyTabs";
+import { StudyHeader, VISITOR_TABS, type StudyBadges, type StudyTab } from "./StudyTabs";
 import type { PrerequisitesView } from "@/lib/library/prerequisites";
 import styles from "./reader.module.css";
 import { AiNote } from "./AiNote";
@@ -23,7 +23,7 @@ const usd = (n: number) => (n < 0.01 ? "under $0.01" : `about $${n.toFixed(2)}`)
  * assumes, each in two lines with a link to read more. Machine-written, so it
  * uses the machine style and says where it came from.
  */
-export function NeedToKnowPanel({ bookId, cfi, onTab, visitor = false }: { bookId: string; cfi: string; onTab: (tab: StudyTab) => void; visitor?: boolean }) {
+export function NeedToKnowPanel({ bookId, cfi, onTab, visitor = false, badges }: { bookId: string; cfi: string; onTab: (tab: StudyTab) => void; visitor?: boolean; badges?: StudyBadges }) {
   const [data, setData] = useState<Data | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,8 +74,7 @@ export function NeedToKnowPanel({ bookId, cfi, onTab, visitor = false }: { bookI
 
   return (
     <section className={styles.panel} aria-label="What do I need to know?">
-      <p className={styles.panelTitle}>What do I need to know?</p>
-      <StudyTabs current="know" onPick={onTab} only={visitor ? VISITOR_TABS : undefined} />
+      <StudyHeader title="What do I need to know?" current="know" onPick={onTab} only={visitor ? VISITOR_TABS : undefined} badges={badges} />
       {!data && !error ? <p className={styles.hint}>Finding the chapter…</p> : null}
       {data ? (
         <p className={styles.groupLabel}>

@@ -57,22 +57,41 @@ export async function libraryLinks(db: Db, ownerId: string, bookId: string, entr
   const cfis = firsts.length
     ? await db.select({ bookId: sections.bookId, position: sections.position, cfi: sections.cfi }).from(sections).where(and(inArray(sections.bookId, firsts.map((m) => m.bookId)), inArray(sections.position, firsts.map((m) => m.first))))
     : [];
-  return hits
+  const rawLinks = hits
     .map((h) => {
       const m = mentions.find((x) => x.bookId === h.bookId && x.entryId === h.entryId);
       const f = facts.find((x) => x.bookId === h.bookId && x.entryId === h.entryId);
       return {
-        bookId: h.bookId,
-        title: h.title,
-        author: h.author,
-        entryId: h.entryId,
-        name: h.name,
-        mentions: m?.count ?? 0,
-        facts: f?.count ?? 0,
-        cfi: m ? (cfis.find((c) => c.bookId === h.bookId && c.position === m.first)?.cfi ?? null) : null,
+        headId: h.editionOf ?? h.bookId,
+        isTextEdition: h.editionOf !== null,
+        link: {
+          bookId: h.bookId,
+          title: h.title,
+          author: h.author,
+          entryId: h.entryId,
+          name: h.name,
+          mentions: m?.count ?? 0,
+          facts: f?.count ?? 0,
+          cfi: m ? (cfis.find((c) => c.bookId === h.bookId && c.position === m.first)?.cfi ?? null) : null,
+        },
       };
     })
-    .filter((l) => l.mentions > 0 || l.facts > 0)
+    .filter((x) => x.link.mentions > 0 || x.link.facts > 0);
+  // Deduplicate scan + text edition pairs of the same book (prefer the text edition or richer entry).
+  const byHead = new Map<string, (typeof rawLinks)[number]>();
+  for (const item of rawLinks) {
+    const prev = byHead.get(item.headId);
+    if (
+      !prev ||
+      item.link.facts > prev.link.facts ||
+      (item.link.facts === prev.link.facts && item.isTextEdition && !prev.isTextEdition) ||
+      (item.link.facts === prev.link.facts && item.isTextEdition === prev.isTextEdition && item.link.mentions > prev.link.mentions)
+    ) {
+      byHead.set(item.headId, item);
+    }
+  }
+  return [...byHead.values()]
+    .map((x) => x.link)
     .sort((a, b) => b.mentions + b.facts - (a.mentions + a.facts) || a.title.localeCompare(b.title));
 }
 

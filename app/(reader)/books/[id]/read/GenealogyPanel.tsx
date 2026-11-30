@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { GenealogyView } from "@/lib/library/genealogy-view";
 import type { GenealogyTop } from "./genealogy-views";
-import { StudyTabs, type StudyTab } from "./StudyTabs";
+import { StudyHeader, type StudyBadges, type StudyTab } from "./StudyTabs";
 import styles from "./reader.module.css";
 import own from "./GenealogyPanel.module.css";
 
@@ -21,7 +21,7 @@ async function fetchGenealogy(bookId: string, at: string): Promise<Loaded> {
  * their views over the whole screen (GenealogyView); this tab says what there is and opens them. The links are
  * read on the laptop with Claude (the genealogy-on-subscription skill) and sent here; a book without them says so.
  */
-export function GenealogyPanel({ bookId, cfi, onTab, onOpen }: { bookId: string; cfi: string; onTab: (tab: StudyTab) => void; onOpen: (data: GenealogyView, view: GenealogyTop, focus?: string) => void }) {
+export function GenealogyPanel({ bookId, cfi, onTab, onOpen, badges }: { bookId: string; cfi: string; onTab: (tab: StudyTab) => void; onOpen: (data: GenealogyView, view: GenealogyTop, focus?: string) => void; badges?: StudyBadges }) {
   const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Where the reader was when the tab opened: the views' "read up to" starts there. Turning pages does not reload
@@ -68,8 +68,7 @@ export function GenealogyPanel({ bookId, cfi, onTab, onOpen }: { bookId: string;
   ];
   return (
     <section className={styles.panel} aria-label="Genealogy">
-      <p className={styles.panelTitle}>Genealogy</p>
-      <StudyTabs current="genealogy" onPick={onTab} />
+      <StudyHeader title="Genealogy" current="genealogy" onPick={onTab} badges={badges} />
       {!data && !error ? <p className={styles.hint}>Reading the book’s genealogy…</p> : null}
       {error ? (
         <p className={styles.formError} role="alert">

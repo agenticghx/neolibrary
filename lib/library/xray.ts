@@ -297,6 +297,86 @@ function isNextForbidden(text: string, idx: number): boolean {
 type TrieNode = { next: Map<number, TrieNode>; entryId: string | null };
 
 /**
+ * Bare lowercase common nouns that must never act as standalone aliases for a multi-word entry
+ * (e.g. "2008-2009 financial crisis" carrying alias "crisis" falsely matching "Taiwan Strait crisis").
+ */
+const GENERIC_LOWERCASE_ALIAS = new Set([
+  "act",
+  "agency",
+  "army",
+  "bank",
+  "bill",
+  "board",
+  "book",
+  "case",
+  "church",
+  "city",
+  "club",
+  "code",
+  "committee",
+  "company",
+  "corp",
+  "council",
+  "country",
+  "court",
+  "crisis",
+  "department",
+  "empire",
+  "firm",
+  "force",
+  "fund",
+  "government",
+  "group",
+  "house",
+  "industry",
+  "institute",
+  "island",
+  "law",
+  "league",
+  "market",
+  "method",
+  "ministry",
+  "model",
+  "movement",
+  "nation",
+  "network",
+  "office",
+  "order",
+  "party",
+  "plan",
+  "policy",
+  "power",
+  "process",
+  "program",
+  "project",
+  "region",
+  "report",
+  "republic",
+  "revolution",
+  "school",
+  "service",
+  "society",
+  "state",
+  "study",
+  "system",
+  "theory",
+  "time",
+  "treaty",
+  "union",
+  "university",
+  "war",
+  "world",
+]);
+
+/** True when an alias is too generic to match on its own when the entry has a more specific name. */
+export function isGenericBareAlias(alias: string, entryName: string): boolean {
+  if (!alias || alias === entryName) return false;
+  if (/\s/.test(alias)) return false;
+  if (alias !== alias.toLowerCase()) return false;
+  return GENERIC_LOWERCASE_ALIAS.has(alias);
+}
+
+/**
  * Every place an entry's aliases occur in the paragraphs, as offsets into the
  * stored text. Longest alias first, so "Mr. Hyde" is one mention, not two; a
  * possessive ("Jekyll’s") counts, the "’s" left outside the offsets.
@@ -310,7 +390,7 @@ export function findMentions(entries: XrayEntry[], paragraphs: Paragraph[]): Xra
   let hasAlias = false;
   for (const e of entries) {
     for (const alias of e.aliases) {
-      if (!alias) continue;
+      if (!alias || isGenericBareAlias(alias, e.name)) continue;
       hasAlias = true;
       const first = alias.charCodeAt(0);
       if (first < 128) asciiStart[first] = 1;
