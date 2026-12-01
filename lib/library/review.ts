@@ -422,16 +422,92 @@ async function findCard(db: Db, ownerId: string, cardId: unknown): Promise<Row |
   return undefined;
 }
 
+/** Serialized snapshot of a card's schedule before a rating, used to undo the last rating cleanly. */
+export type ScheduleSnapshot = {
+  ease: number;
+  intervalDays: number;
+  reps: number;
+  lapses: number;
+  dueAt: string;
+  firstReviewedAt: string;
+  lastReviewedAt: string;
+  lastRating: Rating;
+};
+
+export function toScheduleSnapshot(s: Schedule | null): ScheduleSnapshot | null {
+  if (!s) return null;
+  return {
+    ease: s.ease,
+    intervalDays: s.intervalDays,
+    reps: s.reps,
+    lapses: s.lapses,
+    dueAt: s.dueAt.toISOString(),
+    firstReviewedAt: s.firstReviewedAt.toISOString(),
+    lastReviewedAt: s.lastReviewedAt.toISOString(),
+    lastRating: s.lastRating,
+  };
+}
+
 /** Rates a card at `now` and stores its next date. Refuses anything that is not one of this reader's current cards. */
 export async function rateCard(db: Db, ownerId: string, cardId: unknown, rating: unknown, now = new Date()) {
   if (typeof cardId !== "string" || !(UUID.test(cardId) || QUESTION_CARD.test(cardId) || GAP_CARD.test(cardId))) throw new ReviewError("Card not found.");
   if (!isRating(rating)) throw new ReviewError("Rate it Again, Hard, Good or Easy.");
   const row = await findCard(db, ownerId, cardId);
   if (!row) throw new ReviewError("Card not found.");
+  const previous = toScheduleSnapshot(row.schedule);
   const next = schedule(row.schedule, rating, now);
   await db
     .insert(reviewCards)
     .values({ ownerId, cardId: row.id, annotationId: row.kind === "highlight" || row.kind === "note" ? row.id : null, ...next })
     .onConflictDoUpdate({ target: [reviewCards.ownerId, reviewCards.cardId], set: { ...next } });
-  return next;
+  return { ...next, previous };
+}
+
+/** Restores a card to its prior schedule (or deletes its row if it was new) to undo the last rating. */
+export async function restoreCard(db: Db, ownerId: string, cardId: unknown, previous: unknown) {
+  if (typeof cardId !== "string" || !(UUID.test(cardId) || QUESTION_CARD.test(cardId) || GAP_CARD.test(cardId))) throw new ReviewError("Card not found.");
+  const row = await findCard(db, ownerId, cardId);
+  if (!row) throw new ReviewError("Card not found.");
+  if (previous === null || previous === undefined) {
+    await db.delete(reviewCards).where(and(eq(reviewCards.ownerId, ownerId), eq(reviewCards.cardId, row.id)));
+    return;
+  }
+  if (typeof previous !== "object") throw new ReviewError("Bad previous schedule.");
+  const p = previous as Record<string, unknown>;
+  const dueAt = new Date(String(p.dueAt ?? ""));
+  const firstReviewedAt = new Date(String(p.firstReviewedAt ?? ""));
+  const lastReviewedAt = new Date(String(p.lastReviewedAt ?? ""));
+  if (
+    typeof p.ease !== "number" ||
+    !Number.isFinite(p.ease) ||
+    typeof p.intervalDays !== "number" ||
+    !Number.isInteger(p.intervalDays) ||
+    p.intervalDays < 0 ||
+    typeof p.reps !== "number" ||
+    !Number.isInteger(p.reps) ||
+    p.reps < 0 ||
+    typeof p.lapses !== "number" ||
+    !Number.isInteger(p.lapses) ||
+    p.lapses < 0 ||
+    !isRating(p.lastRating) ||
+    Number.isNaN(dueAt.getTime()) ||
+    Number.isNaN(firstReviewedAt.getTime()) ||
+    Number.isNaN(lastReviewedAt.getTime())
+  ) {
+    throw new ReviewError("Bad previous schedule.");
+  }
+  const restored: Schedule = {
+    ease: Math.max(1.3, Math.min(5, p.ease)),
+    intervalDays: Math.min(36_500, p.intervalDays),
+    reps: p.reps,
+    lapses: p.lapses,
+    dueAt,
+    firstReviewedAt,
+    lastReviewedAt,
+    lastRating: p.lastRating,
+  };
+  await db
+    .insert(reviewCards)
+    .values({ ownerId, cardId: row.id, annotationId: row.kind === "highlight" || row.kind === "note" ? row.id : null, ...restored })
+    .onConflictDoUpdate({ target: [reviewCards.ownerId, reviewCards.cardId], set: { ...restored } });
 }
