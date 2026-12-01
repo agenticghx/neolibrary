@@ -227,9 +227,11 @@ export function BookCarousel({ items, label, testId = "carousel", demo = false }
 
   return (
     <section className={styles.carousel} aria-roledescription="carousel" aria-label={label}>
-      <button type="button" className={[styles.arrow, styles.prev].join(" ")} aria-label="Previous book" disabled={current === 0} onClick={() => go(current - 1)}>
-        <Icon name="chevron" className={styles.arrowIcon} />
-      </button>
+      {items.length > 1 ? (
+        <button type="button" className={[styles.arrow, styles.prev].join(" ")} aria-label="Previous book" disabled={current === 0} onClick={() => go(current - 1)}>
+          <Icon name="chevron" className={styles.arrowIcon} />
+        </button>
+      ) : null}
       <ul
         ref={strip}
         className={styles.strip}
@@ -300,9 +302,11 @@ export function BookCarousel({ items, label, testId = "carousel", demo = false }
           );
         })}
       </ul>
-      <button type="button" className={[styles.arrow, styles.next].join(" ")} aria-label="Next book" disabled={current >= items.length - 1} onClick={() => go(current + 1)}>
-        <Icon name="chevron" className={styles.arrowIcon} />
-      </button>
+      {items.length > 1 ? (
+        <button type="button" className={[styles.arrow, styles.next].join(" ")} aria-label="Next book" disabled={current >= items.length - 1} onClick={() => go(current + 1)}>
+          <Icon name="chevron" className={styles.arrowIcon} />
+        </button>
+      ) : null}
     </section>
   );
 }

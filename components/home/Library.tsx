@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Cover } from "@/components/Cover";
 import { availabilityLabel, isAvailable } from "@/lib/library/availability";
 import type { LibraryItem } from "@/lib/library/home";
+import { LazyDetails } from "./LazyDetails";
 import styles from "./Library.module.css";
 
 export const progressLabel = (p: number) => (p >= 1 ? "Finished" : p > 0 ? `${Math.round(p * 100)}% read` : "Not started");
@@ -101,13 +102,12 @@ export function LibrarySpines({ items }: { items: LibraryItem[] }) {
 export function NotYetGroup({ items }: { items: LibraryItem[] }) {
   if (!items.length) return null;
   return (
-    <details className={styles.notYet}>
-      <summary className={styles.notYetSummary}>Not available yet ({items.length})</summary>
+    <LazyDetails className={styles.notYet} summaryClassName={styles.notYetSummary} summary={`Not available yet (${items.length})`}>
       <p className={styles.notYetNote}>
         Titles waiting on your Paths. Add a book file and the title takes its colour. Their covers come from public book catalogues:{" "}
         <Link href="/covers">review covers</Link>.
       </p>
       <LibraryGrid items={items} testId="not-yet" compact />
-    </details>
+    </LazyDetails>
   );
 }

@@ -13,7 +13,7 @@ import { removeBook, restoreBook } from "./remove-book";
 import { explainBack, listAttempts, partPassages } from "./explain-back";
 import { chapterFor } from "./prerequisites";
 import { questionBank } from "./questions";
-import { dueCount, gapCardId, questionCardId, questionDelayDays, rateCard, reviewQueue, ReviewError, type ReviewCard } from "./review";
+import { dueCount, gapCardId, questionCardId, questionDelayDays, rateCard, restoreCard, reviewQueue, ReviewError, type ReviewCard } from "./review";
 import { getSections } from "./sections-store";
 
 let database: Database;
@@ -562,5 +562,54 @@ describe("Gap cards of many parts at once (the sidebar's count, 2026-11-14)", ()
     const passages = await partPassages(database.db, bookId, chapter);
     expect(passages.length).toBeGreaterThan(10);
     expect(await partPassages(database.db, bookId.toUpperCase(), chapter)).toEqual(passages);
+  });
+});
+
+describe("Undoing a review rating (restoreCard)", () => {
+  it("restores a newly rated card back to unrated (isNew: true) when previous is null", async () => {
+    const h = await highlight(40, at("2026-10-10T10:00:00Z"), "First note to undo.");
+    const day = at("2026-10-12T09:00:00Z");
+    const rated = await rateCard(database.db, ownerId, h.id, "good", day);
+    expect(rated.previous).toBeNull();
+    expect((await reviewQueue(database.db, ownerId, day)).cards).toHaveLength(0);
+
+    await restoreCard(database.db, ownerId, h.id, rated.previous);
+    const after = await reviewQueue(database.db, ownerId, day);
+    expect(after.cards).toHaveLength(1);
+    expect(after.cards[0]).toMatchObject({ id: h.id, isNew: true, dueAt: null });
+  });
+
+  it("restores the exact prior schedule when undoing a card that had already been rated", async () => {
+    const h = await highlight(41, at("2026-10-10T10:00:00Z"), "Second note to undo.");
+    const day1 = at("2026-10-12T09:00:00Z");
+    const first = await rateCard(database.db, ownerId, h.id, "good", day1);
+    expect(first.previous).toBeNull();
+
+    const day2 = at("2026-10-13T09:00:00Z");
+    const second = await rateCard(database.db, ownerId, h.id, "easy", day2);
+    expect(second.previous).toEqual({
+      ease: first.ease,
+      intervalDays: first.intervalDays,
+      reps: first.reps,
+      lapses: first.lapses,
+      dueAt: first.dueAt.toISOString(),
+      firstReviewedAt: day1.toISOString(),
+      lastReviewedAt: day1.toISOString(),
+      lastRating: "good",
+    });
+    expect((await reviewQueue(database.db, ownerId, day2)).cards).toHaveLength(0);
+
+    await restoreCard(database.db, ownerId, h.id, second.previous);
+    const after = await reviewQueue(database.db, ownerId, day2);
+    expect(after.cards).toHaveLength(1);
+    expect(after.cards[0]).toMatchObject({ id: h.id, isNew: false, dueAt: first.dueAt.toISOString(), next: { good: 6 } });
+  });
+
+  it("rejects restoring a card belonging to another reader or missing", async () => {
+    const { token } = await createInvite(database.db, { id: ownerId, email: "o@example.com", name: "O", role: "admin" });
+    const otherId = (await acceptInvite(database.db, token, { email: "undo-other@example.com", name: "R", password: "long enough pw" })).id;
+    const h = await highlight(42, at("2026-10-10T10:00:00Z"), "Private note.");
+    await expect(restoreCard(database.db, otherId, h.id, null)).rejects.toThrow(ReviewError);
+    await expect(restoreCard(database.db, ownerId, "nonexistent-id", null)).rejects.toThrow(ReviewError);
   });
 });
