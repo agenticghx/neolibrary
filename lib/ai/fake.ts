@@ -23,6 +23,7 @@ export class FakeModel implements TextModel {
 function fakeAnswer(req: TextRequest) {
   const task = /^Task: (.+)$/m.exec(req.prompt)?.[1] ?? "answer";
   if (task === "Ask this book") return fakeAsk(req.prompt);
+  if (task === "Path from a goal") return JSON.stringify(fakeGoalPath(req.prompt));
   if (task === "Explain it back") return JSON.stringify(fakeExplainBack(req.prompt));
   if (task === "Who and what") return JSON.stringify(fakeXray(req.prompt));
   if (task === "Summary card") {
@@ -90,6 +91,38 @@ function fakeExplainBack(prompt: string) {
       question: "Test AI question: what does the text really say in its second passage?",
     });
   return { items };
+}
+
+/** Path from a goal: picks up to two books listed in the shelf block (with their real bookId) so tests verify end-to-end saving. */
+function fakeGoalPath(prompt: string) {
+  const goal = /^Goal: (.+)$/m.exec(prompt)?.[1] ?? "Study plan";
+  const shelfMatches = [...prompt.matchAll(/^- bookId: ([0-9a-f-]+) \| (.+?) by (.+?) \(/gm)];
+  const picked = shelfMatches.slice(0, 2).map((m) => ({
+    bookId: m[1],
+    title: m[2].trim(),
+    author: m[3].trim(),
+    note: `Test AI note: focus on core chapters for "${goal.slice(0, 40)}".`,
+    estimatedDays: 5,
+  }));
+  if (!picked.length) {
+    picked.push({
+      bookId: "",
+      title: "Foundations Companion",
+      author: "Test Author",
+      note: `Test AI note: foundational title for "${goal.slice(0, 40)}".`,
+      estimatedDays: 7,
+    });
+  }
+  return {
+    title: `${goal.slice(0, 50)} (Plan)`,
+    description: "A test AI reading plan sized to your measured pace.",
+    sections: [
+      {
+        title: "Part 1: Core Reading",
+        items: picked.map((p) => ({ ...p, bookId: p.bookId || null })),
+      },
+    ],
+  };
 }
 
 /** Prerequisites: the first few capitalised words of the text, as made-up concepts. */

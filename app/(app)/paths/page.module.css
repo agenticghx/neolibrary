@@ -101,6 +101,31 @@
   gap: var(--space-3);
 }
 
+.titleActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.goalPath {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
+  border: var(--border-hair) solid var(--rule);
+  border-radius: var(--radius-md);
+  background-color: var(--paper-raised);
+  color: var(--ink-900);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+
+.goalPath:hover {
+  background-color: var(--paper-sunken);
+}
+
 .newPath {
   display: inline-flex;
   align-items: center;
