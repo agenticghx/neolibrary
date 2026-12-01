@@ -131,8 +131,26 @@ export function ExplainPanel({
   };
 
   const go = (item: Item) => onGo(item.cfi, window.matchMedia(PHONE).matches);
-  const [latest, ...earlier] = data?.attempts ?? [];
+  const attempts = data?.attempts ?? [];
+  const [latest, ...earlier] = attempts;
   const enough = words(summary) >= MIN_WORDS;
+  const firstAttempt = attempts.at(-1);
+  const masteryLabel = (() => {
+    if (!latest) return null;
+    const latestGaps = latest.items.length;
+    if (attempts.length === 1) {
+      return latestGaps === 0
+        ? "Mastered on your first try · 0 gaps."
+        : `${latestGaps} ${latestGaps === 1 ? "gap" : "gaps"} to close · queued for tomorrow’s Daily review.`;
+    }
+    const firstGaps = firstAttempt?.items.length ?? latestGaps;
+    if (latestGaps === 0) {
+      return firstGaps > 0
+        ? `Mastered on try ${attempts.length} · closed ${firstGaps} ${firstGaps === 1 ? "gap" : "gaps"} from try 1.`
+        : `Mastered across ${attempts.length} tries · 0 gaps.`;
+    }
+    return `Try ${attempts.length}: ${latestGaps} ${latestGaps === 1 ? "gap" : "gaps"} left (started at ${firstGaps} on try 1).`;
+  })();
 
   return (
     <section className={styles.panel} aria-label="Explain it back">
@@ -196,6 +214,11 @@ export function ExplainPanel({
       {savedOnly ? (
         <p className={styles.hint} role="status">
           Your summary is saved as a note. {savedOnly}
+        </p>
+      ) : null}
+      {masteryLabel ? (
+        <p className={own.mastery} data-mastered={latest?.items.length === 0 ? "true" : "false"} data-testid="explain-mastery">
+          {masteryLabel}
         </p>
       ) : null}
       {latest ? <AttemptView attempt={latest} fake={Boolean(data?.fake)} reused={reused} onGo={go} /> : null}

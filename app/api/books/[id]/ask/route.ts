@@ -4,7 +4,7 @@ import { savedOrNewModelFor, textModelFor } from "@/lib/ai/model-picks";
 import { AiError, AiNotConfigured, AiRefused } from "@/lib/ai/model";
 import { currentUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
-import { askBook, AskError, AskNotFound, assertOwnBook, estimateAsk, latestAsk } from "@/lib/library/ask";
+import { askBook, AskError, AskNotFound, assertOwnBook, estimateAsk, listAsks } from "@/lib/library/ask";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +35,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     } catch (e) {
       if (!(e instanceof AiNotConfigured)) throw e;
     }
-    return Response.json({ estimate, latest: await latestAsk(db, user.id, bookId), fake: aiIsFake() });
+    const history = await listAsks(db, user.id, bookId, 30);
+    return Response.json({ estimate, latest: history[0] ?? null, history, fake: aiIsFake() });
   } catch (e) {
     return errorResponse(e);
   }
@@ -47,9 +48,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!user) return Response.json({ error: "Sign in required" }, { status: 401 });
   const bookId = (await params).id;
   if (!isId(bookId)) return Response.json({ error: "Book not found." }, { status: 404 });
-  const body = ((await req.json().catch(() => null)) ?? {}) as { question?: unknown };
+  const body = ((await req.json().catch(() => null)) ?? {}) as { question?: unknown; cfi?: unknown };
   try {
-    const out = await askBook(await getDb(), await savedOrNewModelFor(await getDb(), "ask", user, req), user.id, { bookId, question: body.question });
+    const out = await askBook(await getDb(), await savedOrNewModelFor(await getDb(), "ask", user, req), user.id, { bookId, question: body.question, preferCfi: body.cfi });
     return Response.json(out, { status: out.found && !out.reused ? 201 : 200 });
   } catch (e) {
     return errorResponse(e);

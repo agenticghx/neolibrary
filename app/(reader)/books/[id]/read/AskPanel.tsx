@@ -7,21 +7,38 @@ import own from "./AskPanel.module.css";
 import styles from "./reader.module.css";
 import { aiFetch } from "@/lib/own-keys";
 
-type Data = { estimate: number | null; latest: AskView | null; fake: boolean };
+type Data = { estimate: number | null; latest: AskView | null; history?: AskView[]; fake: boolean };
 
 const usd = (n: number) => (n < 0.01 ? "under $0.01" : `about $${n.toFixed(2)}`);
 const when = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 // The phone layout: there the panel covers the page, so going to a passage closes it (the answer comes back on reopening).
 const PHONE = "(width <= 48rem)";
 
 /**
- * Ask this book (M21): the reader's own question, answered by AI only from this book's paragraphs, with each
- * citation a link to its passage. Three looks, as the design rules ask: the question in the reader's italic serif,
- * the answer machine-written (tinted, dashed rule, labelled, with model, date and cost), the passages in book serif.
+ * Ask this book (M21 + Study Wave 2): the reader's own question, answered by AI only from this book's paragraphs,
+ * with clickable citations, current-chapter priority boost, Selection-to-Ask prefill, and searchable Q&A history.
  */
-export function AskPanel({ bookId, onTab, onGo, badges }: { bookId: string; onTab: (tab: StudyTab) => void; onGo: (cfi: string, close: boolean) => void; badges?: StudyBadges }) {
+export function AskPanel({
+  bookId,
+  cfi,
+  initialQuestion = "",
+  onTab,
+  onGo,
+  badges,
+}: {
+  bookId: string;
+  cfi?: string | null;
+  initialQuestion?: string;
+  onTab: (tab: StudyTab) => void;
+  onGo: (cfi: string, close: boolean) => void;
+  badges?: StudyBadges;
+}) {
   const [data, setData] = useState<Data | null>(null);
-  const [question, setQuestion] = useState("");
+  const [question, setQuestion] = useState(initialQuestion);
+  const [preferChapter, setPreferChapter] = useState(true);
+  const [history, setHistory] = useState<AskView[]>([]);
+  const [historyFilter, setHistoryFilter] = useState("");
   const [answer, setAnswer] = useState<AskView | null>(null);
   const [reused, setReused] = useState(false);
   const [missing, setMissing] = useState<string | null>(null);
@@ -32,11 +49,13 @@ export function AskPanel({ bookId, onTab, onGo, badges }: { bookId: string; onTa
     let live = true;
     aiFetch(`/api/books/${bookId}/ask`)
       .then(async (res) => {
-        const body = await res.json().catch(() => ({}));
+        const body = (await res.json().catch(() => ({}))) as Data & { error?: string };
         if (!live) return;
         if (!res.ok) return setError(body.error ?? "Ask could not be opened.");
         setData(body);
-        setAnswer(body.latest);
+        const list = Array.isArray(body.history) && body.history.length ? body.history : body.latest ? [body.latest] : [];
+        setHistory(list);
+        setAnswer(list[0] ?? null);
       })
       .catch(() => live && setError("Ask could not be opened."));
     return () => {
@@ -54,7 +73,7 @@ export function AskPanel({ bookId, onTab, onGo, badges }: { bookId: string; onTa
       const res = await aiFetch(`/api/books/${bookId}/ask`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ question: q }),
+        body: JSON.stringify({ question: q, cfi: preferChapter && cfi ? cfi : undefined }),
       });
       const body = (await res.json().catch(() => ({}))) as AskResult & { error?: string };
       if (!res.ok) throw new Error(body.error ?? "That did not work. Try again.");
@@ -64,6 +83,7 @@ export function AskPanel({ bookId, onTab, onGo, badges }: { bookId: string; onTa
       }
       setAnswer(body.answer);
       setReused(body.reused);
+      setHistory((prev) => [body.answer, ...prev.filter((h) => h.id !== body.answer.id)]);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -74,6 +94,8 @@ export function AskPanel({ bookId, onTab, onGo, badges }: { bookId: string; onTa
   const go = (p: PassageView) => onGo(p.cfi, window.matchMedia(PHONE).matches);
   const passage = (n: number) => answer?.passages.find((p) => p.n === n);
   const cited = answer ? [...answer.cited].sort((a, b) => a - b).flatMap((n) => passage(n) ?? []) : [];
+  const fq = historyFilter.trim().toLowerCase();
+  const visibleHistory = fq ? history.filter((h) => h.question.toLowerCase().includes(fq)) : history;
 
   return (
     <section className={styles.panel} aria-label="Ask this book">
@@ -107,6 +129,12 @@ export function AskPanel({ bookId, onTab, onGo, badges }: { bookId: string; onTa
         <p id="ask-how" className={styles.hint}>
           Answered by AI only from this book’s own paragraphs, with a link to each place it used.
         </p>
+        {cfi ? (
+          <label className={own.boostToggle}>
+            <input type="checkbox" checked={preferChapter} onChange={(e) => setPreferChapter(e.target.checked)} />
+            Prioritize current chapter
+          </label>
+        ) : null}
         {!data && !error ? <p className={styles.hint}>Opening…</p> : null}
         {data && data.estimate === null ? (
           <p className={styles.hint}>No AI key for new answers here: add your own Anthropic key in Reading settings (Aa). Answers already saved stay free.</p>
@@ -173,6 +201,46 @@ export function AskPanel({ bookId, onTab, onGo, badges }: { bookId: string; onTa
               </ol>
             </div>
           ) : null}
+        </div>
+      ) : null}
+      {history.length > 1 ? (
+        <div className={own.history} data-testid="ask-history">
+          <div className={own.historyHead}>
+            <span className={styles.groupLabel}>Past questions ({history.length})</span>
+            {history.length >= 3 ? (
+              <input
+                type="search"
+                className={own.historyFilter}
+                value={historyFilter}
+                onChange={(e) => setHistoryFilter(e.target.value)}
+                placeholder="Filter history…"
+                aria-label="Filter past questions"
+              />
+            ) : null}
+          </div>
+          {visibleHistory.length ? (
+            <ul className={own.historyList}>
+              {visibleHistory.map((h) => (
+                <li key={h.id}>
+                  <button
+                    type="button"
+                    className={own.historyItem}
+                    aria-current={answer?.id === h.id ? "true" : undefined}
+                    onClick={() => {
+                      setAnswer(h);
+                      setMissing(null);
+                      setReused(false);
+                    }}
+                  >
+                    <span className={own.historyQ}>{h.question}</span>
+                    <span className={own.historyDate}>{shortDate(h.provenance.createdAt)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className={styles.hint}>No saved questions match “{historyFilter}”.</p>
+          )}
         </div>
       ) : null}
     </section>

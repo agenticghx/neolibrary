@@ -33,6 +33,7 @@ export function SelectionBar({
   themeEl,
   onHighlight,
   onRewrite,
+  onAsk,
   onVoiceNote,
   onSticker,
   onDrawing,
@@ -48,6 +49,7 @@ export function SelectionBar({
   themeEl: () => Element | null;
   onHighlight: (color: Color, body: string) => Promise<void>;
   onRewrite: () => void;
+  onAsk?: () => void;
   onVoiceNote: (audio: Blob, durationMs: number) => Promise<void>;
   onSticker: (sticker: Sticker) => Promise<void>;
   onDrawing: (strokes: number[][]) => Promise<void>;
@@ -150,6 +152,11 @@ export function SelectionBar({
           <button type="button" className={styles.tool} onClick={onRewrite}>
             Rewrite
           </button>
+          {onAsk ? (
+            <button type="button" className={styles.tool} onClick={onAsk}>
+              Ask
+            </button>
+          ) : null}
           <button
             type="button"
             className={styles.tool}

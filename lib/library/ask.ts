@@ -98,13 +98,34 @@ const numbered = (rows: Row[]): Passage[] =>
     .sort((a, b) => a.position - b.position)
     .map((r, i) => ({ n: i + 1, sectionId: r.sectionId, cfi: r.cfi, chapter: r.chapter, text: cut(r.text, MAX_PASSAGE_CHARS) }));
 
+/** Spine index from an EPUB/PDF CFI (`epubcfi(/6/14...)` -> 6), or null when not a CFI. */
+export function chapterIndexFromCfi(cfi: unknown): number | null {
+  if (typeof cfi !== "string") return null;
+  const m = /^epubcfi\(\/6\/(\d+)/.exec(cfi);
+  if (!m) return null;
+  const idx = Math.floor(Number(m[1]) / 2) - 1;
+  return Number.isInteger(idx) && idx >= 0 ? idx : null;
+}
+
 /**
  * The paragraphs of one of the reader's books that best match the question's words (any of them, best ranked
  * first), numbered in reading order. Empty when no word of the question is in the book.
+ * When `preferChapterIndex` is given, passages from that chapter receive a 1.35x relevance boost.
  */
-export async function findPassages(db: Db, ownerId: string, bookId: string, question: string, limit = MAX_PASSAGES): Promise<Passage[]> {
+export async function findPassages(
+  db: Db,
+  ownerId: string,
+  bookId: string,
+  question: string,
+  limit = MAX_PASSAGES,
+  preferChapterIndex: number | null = null,
+): Promise<Passage[]> {
   const terms = questionTerms(question);
   if (!terms.length) return [];
+  const rankExpr =
+    preferChapterIndex !== null
+      ? sql`ts_rank(s.search, query.q) * (CASE WHEN s.chapter_index = ${preferChapterIndex} THEN 1.35 ELSE 1.0 END)`
+      : sql`ts_rank(s.search, query.q)`;
   const rows = await db.execute(sql`
     WITH query AS (SELECT websearch_to_tsquery('english', ${orQuery(terms)}) AS q)
     SELECT s.id AS "sectionId", s.cfi, s.text, s.position, coalesce(ch.label, '') AS chapter
@@ -114,7 +135,7 @@ export async function findPassages(db: Db, ownerId: string, bookId: string, ques
     LEFT JOIN sections ch ON ch.book_id = s.book_id AND ch.kind = 'chapter' AND ch.chapter_index = s.chapter_index
     WHERE b.id = ${bookId} AND b.owner_id = ${ownerId} AND b.deleted_at IS NULL
       AND s.kind = 'paragraph' AND s.text <> ''
-    ORDER BY ts_rank(s.search, query.q) DESC, s.position
+    ORDER BY ${rankExpr} DESC, s.position
     LIMIT ${limit}
   `);
   return numbered(rowsOf(rows));
@@ -261,12 +282,13 @@ export async function askBook(
   db: Db,
   model: TextModel,
   ownerId: string,
-  input: { bookId: string; question: unknown },
+  input: { bookId: string; question: unknown; preferCfi?: unknown },
   opts: { caps?: Caps; now?: () => Date } = {},
 ): Promise<AskResult> {
   await assertOwnBook(db, ownerId, input.bookId);
   const question = cleanQuestion(input.question);
-  const passages = await findPassages(db, ownerId, input.bookId, question);
+  const preferChapter = chapterIndexFromCfi(input.preferCfi);
+  const passages = await findPassages(db, ownerId, input.bookId, question, MAX_PASSAGES, preferChapter);
   if (!passages.length) return { found: false, terms: questionTerms(question) };
   const req = await buildAskRequest(ownerId, input.bookId, await bookLine(db, input.bookId), question, passages);
   const out = await generate(db, model, req, opts);
@@ -287,16 +309,30 @@ export async function estimateAsk(db: Db, model: TextModel, bookId: string) {
   return estimateCost(model, { system, prompt, input: `Question: ${question}\n\n${block}`, maxTokens: MAX_TOKENS });
 }
 
-/** The reader's latest answer from this book, with its passages, or null: shown again when Ask is reopened. */
-export async function latestAsk(db: Db, ownerId: string, bookId: string): Promise<AskView | null> {
-  const [row] = await db
+/** The reader's past answers from this book, newest first, with their passages loaded in one batched query. */
+export async function listAsks(db: Db, ownerId: string, bookId: string, limit = 30): Promise<AskView[]> {
+  const rows = await db
     .select()
     .from(generations)
     .where(and(eq(generations.ownerId, ownerId), eq(generations.bookId, bookId), eq(generations.kind, "ask")))
     .orderBy(desc(generations.createdAt), desc(generations.id))
-    .limit(1);
-  if (!row) return null;
-  const g = toGeneration(row);
-  const ids = (g.options.passages ?? "").split(" ").filter(Boolean);
-  return viewAsk(g, await passagesByIds(db, bookId, ids));
+    .limit(limit);
+  if (!rows.length) return [];
+  const gens = rows.map(toGeneration);
+  const allIds = [...new Set(gens.flatMap((g) => (g.options.passages ?? "").split(" ").filter(Boolean)))];
+  const allPassages = await passagesByIds(db, bookId, allIds);
+  const byId = new Map(allPassages.map((p) => [p.sectionId, p]));
+  return gens.map((g) => {
+    const ids = (g.options.passages ?? "").split(" ").filter(Boolean);
+    const matched = ids.map((id) => byId.get(id)).filter((p): p is Passage => Boolean(p));
+    // Re-number 1..N in reading order matching how viewAsk originally numbered them.
+    const renumbered = matched.map((p, i) => ({ ...p, n: i + 1 }));
+    return viewAsk(g, renumbered);
+  });
+}
+
+/** The reader's latest answer from this book, with its passages, or null: shown again when Ask is reopened. */
+export async function latestAsk(db: Db, ownerId: string, bookId: string): Promise<AskView | null> {
+  const [first] = await listAsks(db, ownerId, bookId, 1);
+  return first ?? null;
 }
