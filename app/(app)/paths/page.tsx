@@ -21,9 +21,14 @@ export default async function PathsPage() {
       <p className={styles.eyebrow}>Paths</p>
       <div className={styles.titleRow}>
         <h1 className={styles.title}>Your paths</h1>
-        <Link href="/paths/new" className={styles.newPath}>
-          New path
-        </Link>
+        <div className={styles.titleActions}>
+          <Link href="/paths/goal" className={styles.goalPath}>
+            Plan from a goal
+          </Link>
+          <Link href="/paths/new" className={styles.newPath}>
+            New path
+          </Link>
+        </div>
       </div>
       <p className={styles.lede}>
         A path is a reading plan: sections of titles, in order. Titles not available yet wait on the path until you add

@@ -313,7 +313,7 @@ export function slugify(title: string): string {
 }
 
 /** Path addresses taken by the app itself (/paths/new) or by the built-in reading lists. */
-const RESERVED = new Set(["new", ...Object.keys(STARTER_PATHS)]);
+const RESERVED = new Set(["new", "goal", ...Object.keys(STARTER_PATHS)]);
 
 /** The first address not taken: base, base-2, base-3, … */
 function freeSlug(base: string, taken: Set<string>) {
