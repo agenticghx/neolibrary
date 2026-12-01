@@ -96,7 +96,10 @@ export default async function LibraryPage({
                 ? <>
                     Nothing here yet. Add your own DRM-free books on the <Link href="/import">Import</Link> page.
                   </>
-                : `${totalBooks} ${totalBooks === 1 ? "book" : "books"}.`}
+                : <>
+                    {`${totalBooks} ${totalBooks === 1 ? "book" : "books"}.`}{" "}
+                    <Link href="/ask">Ask your library</Link>
+                  </>}
           </p>
         </header>
       )}
