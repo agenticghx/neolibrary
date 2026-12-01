@@ -9,6 +9,7 @@ import { createAnnotation, listAnnotations, type Annotation } from "./annotation
 import { cut, passagesBlock, type Passage } from "./ask";
 import type { Style } from "./levels";
 import { bookLine, chapterFor, styleInstruction, type Chapter } from "./prerequisites";
+import { readerProfilePromptContext } from "./reader-profile";
 
 /**
  * Explain it back (M26 R1): at the end of a part of a book (an EPUB chapter, a PDF page), the reader writes about
@@ -148,9 +149,11 @@ export async function buildRequest(
 ): Promise<GenerationRequest> {
   const file = await readPrompt("explain-back");
   const instruction = await styleInstruction(style);
+  const { promptBlock, cacheTag } = await readerProfilePromptContext(db, ownerId);
   const { system, user } = splitPrompt(file);
   const block = passagesBlock(passages);
   const safe = summary.replace(/[<>]/g, " ");
+  const baseSystem = fill(system, { style: instruction.text });
   return {
     ownerId,
     bookId,
@@ -158,9 +161,9 @@ export async function buildRequest(
     kind: "explain-back",
     options: { style, summary },
     promptName: `explain-back${instruction.promptSuffix}`,
-    promptHash: sha256(`${file}\n\n${instruction.text}`),
+    promptHash: sha256(cacheTag ? `${file}\n\n${instruction.text}\n\n${cacheTag}` : `${file}\n\n${instruction.text}`),
     input: `Summary: ${summary}\n\n${block}`,
-    system: fill(system, { style: instruction.text }),
+    system: promptBlock ? `${baseSystem}\n\n${promptBlock}` : baseSystem,
     prompt: fill(user, { book: await bookLine(db, bookId), chapter: chapter.label, summary: safe, passages: block }),
     maxTokens: MAX_TOKENS,
     effort: "medium",

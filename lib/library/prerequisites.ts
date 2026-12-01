@@ -9,6 +9,7 @@ import { books, sections } from "@/lib/db/schema";
 import { getStyles } from "./ai-style";
 import { sectionForCfi } from "./annotations";
 import { styleStrictness, type Style } from "./levels";
+import { readerProfilePromptContext } from "./reader-profile";
 import { isOwnBook } from "@/lib/library/own-book";
 
 /**
@@ -117,7 +118,9 @@ async function buildRequest(db: Db, ownerId: string, bookId: string, chapter: Ch
   const text = await chapterText(db, bookId, chapter);
   const file = await readPrompt("prerequisites");
   const instruction = await styleInstruction(style);
+  const { promptBlock, cacheTag } = await readerProfilePromptContext(db, ownerId);
   const { system, user } = splitPrompt(file);
+  const baseSystem = fill(system, { style: instruction.text });
   return {
     ownerId,
     bookId,
@@ -125,9 +128,9 @@ async function buildRequest(db: Db, ownerId: string, bookId: string, chapter: Ch
     kind: "prerequisites",
     options: { style },
     promptName: `prerequisites${instruction.promptSuffix}`,
-    promptHash: sha256(`${file}\n\n${instruction.text}`),
+    promptHash: sha256(cacheTag ? `${file}\n\n${instruction.text}\n\n${cacheTag}` : `${file}\n\n${instruction.text}`),
     input: text,
-    system: fill(system, { style: instruction.text }),
+    system: promptBlock ? `${baseSystem}\n\n${promptBlock}` : baseSystem,
     prompt: fill(user, { book: await bookLine(db, bookId), chapter: chapter.label, text }),
     maxTokens: MAX_TOKENS,
     effort: "medium",

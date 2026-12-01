@@ -13,6 +13,7 @@ const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { d
 export function AskLibraryClient(props: {
   initialHistory: LibraryAskView[];
   initialEstimate: number | null;
+  initialMemoryEnabled: boolean;
   collections: { id: string; name: string }[];
   totalBooks: number;
   fake: boolean;
@@ -27,6 +28,22 @@ export function AskLibraryClient(props: {
   const [missing, setMissing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [memoryOn, setMemoryOn] = useState(props.initialMemoryEnabled);
+  const [memoryBusy, setMemoryBusy] = useState(false);
+
+  const toggleMemory = async () => {
+    if (memoryBusy) return;
+    const next = !memoryOn;
+    setMemoryOn(next);
+    setMemoryBusy(true);
+    const res = await fetch("/api/account/profile", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ enabled: next }),
+    }).catch(() => null);
+    setMemoryBusy(false);
+    if (!res?.ok) setMemoryOn(!next);
+  };
 
   const ask = async () => {
     const q = question.trim();
@@ -69,6 +86,15 @@ export function AskLibraryClient(props: {
         <div>
           <p className={styles.eyebrow}>Library · Research</p>
           <h1 className={styles.title}>Ask your library</h1>
+          <div className={styles.memoryPill}>
+            <span>{memoryOn ? "Using study memory" : "Study memory paused"}</span>
+            <button type="button" className={styles.memoryBtn} disabled={memoryBusy} onClick={() => void toggleMemory()}>
+              {memoryOn ? "Pause" : "Turn on"}
+            </button>
+            <Link href="/account#study-memory" className={styles.memoryLink}>
+              Edit
+            </Link>
+          </div>
         </div>
         <div className={styles.scopes} role="group" aria-label="Search scope">
           <button type="button" className={styles.scopePill} aria-pressed={scope.kind === "all"} onClick={() => setScope({ kind: "all" })}>

@@ -5,6 +5,7 @@ import { AiError, AiNotConfigured, AiRefused } from "@/lib/ai/model";
 import { currentUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { askBook, AskError, AskNotFound, assertOwnBook, estimateAsk, listAsks } from "@/lib/library/ask";
+import { getReaderProfileSettings } from "@/lib/library/reader-profile";
 
 export const dynamic = "force-dynamic";
 
@@ -35,8 +36,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     } catch (e) {
       if (!(e instanceof AiNotConfigured)) throw e;
     }
-    const history = await listAsks(db, user.id, bookId, 30);
-    return Response.json({ estimate, latest: history[0] ?? null, history, fake: aiIsFake() });
+    const [history, profileSettings] = await Promise.all([listAsks(db, user.id, bookId, 30), getReaderProfileSettings(db, user.id)]);
+    return Response.json({ estimate, latest: history[0] ?? null, history, fake: aiIsFake(), memoryEnabled: profileSettings.enabled });
   } catch (e) {
     return errorResponse(e);
   }
