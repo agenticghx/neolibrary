@@ -1562,7 +1562,7 @@
 }
 
 .reviewHint a {
-  color: var(--accent);
+  color: var(--accent-strong);
   text-decoration: underline;
   text-underline-offset: var(--space-0);
 }
