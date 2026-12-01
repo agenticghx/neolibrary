@@ -4,6 +4,7 @@ import type { TextModel } from "@/lib/ai/model";
 import { fill, readPrompt, sha256, splitPrompt } from "@/lib/ai/prompts";
 import type { Db } from "@/lib/db/client";
 import { generations } from "@/lib/db/schema";
+import { readerProfilePromptContext } from "./reader-profile";
 import {
   AskError,
   cleanQuestion,
@@ -240,11 +241,14 @@ export async function buildLibraryAskRequest(
   scope: LibraryAskScope,
   passages: LibraryPassage[],
   collectionName?: string,
+  profileBlock = "",
+  cacheTag = "",
 ): Promise<GenerationRequest> {
   const file = await readPrompt("ask-library");
   const { system, user } = splitPrompt(file);
   const block = libraryPassagesBlock(passages);
   const sKey = scopeKey(scope);
+  const fullSystem = profileBlock ? `${system}\n\n${profileBlock}` : system;
   return {
     ownerId,
     bookId: null,
@@ -256,9 +260,9 @@ export async function buildLibraryAskRequest(
       passages: passages.map((p) => `${p.bookId}:${p.sectionId}`).join(" "),
     },
     promptName: "ask-library",
-    promptHash: sha256(file),
+    promptHash: sha256(cacheTag ? `${file}\n\n${cacheTag}` : file),
     input: `Scope: ${sKey}\nQuestion: ${question}\n\n${block}`,
-    system,
+    system: fullSystem,
     prompt: fill(user, { scope: scopeLabel(scope, collectionName), question, passages: block }),
     maxTokens: MAX_TOKENS,
     effort: "medium",
@@ -280,7 +284,8 @@ export async function askLibrary(
   const scope = parseLibraryScope(input.scope);
   const passages = await findLibraryPassages(db, ownerId, question, scope);
   if (!passages.length) return { found: false, terms: questionTerms(question) };
-  const req = await buildLibraryAskRequest(ownerId, question, scope, passages);
+  const { promptBlock, cacheTag } = await readerProfilePromptContext(db, ownerId);
+  const req = await buildLibraryAskRequest(ownerId, question, scope, passages, undefined, promptBlock, cacheTag);
   const out = await generate(db, model, req, opts);
   return { found: true, reused: out.reused, answer: viewLibraryAsk(out.generation, passages) };
 }

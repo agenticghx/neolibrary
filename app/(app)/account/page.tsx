@@ -6,10 +6,12 @@ import { getDb } from "@/lib/db";
 import { runningFocus } from "@/lib/library/focus-lock";
 import { getBook } from "@/lib/library/paths";
 import { getPreferences } from "@/lib/library/preferences";
+import { buildReaderProfile } from "@/lib/library/reader-profile";
 import { signOutAction } from "../actions";
 import { OwnKeysSetting } from "@/components/own-keys/OwnKeysSetting";
 import { AccountForms } from "./AccountForms";
 import { ReadingPreferences } from "./ReadingPreferences";
+import { StudyMemoryCard } from "./StudyMemoryCard";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = { title: "Account" };
@@ -19,11 +21,14 @@ export const dynamic = "force-dynamic";
 export default async function AccountPage() {
   const user = await requireUser();
   const db = await getDb();
-  const preferences = await getPreferences(db, user.id);
+  const [preferences, readerProfile, focus] = await Promise.all([
+    getPreferences(db, user.id),
+    buildReaderProfile(db, user.id),
+    runningFocus(db, user.id),
+  ]);
   // M26 R4a: while a focus session runs, this is the one page besides the book that opens. On a phone the account
   // menu (with Sign out) is on Home, which sends you to the book, so Sign out is offered here. Signing out does not
   // end the session. M26 R5: a whole-book focus leaves this and most pages open; the card says what it does lock.
-  const focus = await runningFocus(db, user.id);
   const focusBook = focus ? await getBook(db, user.id, focus.bookId) : null;
   return (
     <main className={styles.main}>
@@ -55,6 +60,7 @@ export default async function AccountPage() {
         </section>
       ) : null}
       <ReadingPreferences initial={preferences} />
+      <StudyMemoryCard initial={readerProfile} />
       {/* M34 S4: the owner's keys pay only for the owner; everyone else brings their own, kept in their browser. */}
       {user.role === "admin" ? (
         <section className={styles.card} aria-labelledby="owner-tools">

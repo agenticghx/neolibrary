@@ -5,6 +5,7 @@ import { fill, readPrompt, sha256, splitPrompt } from "@/lib/ai/prompts";
 import type { Db } from "@/lib/db/client";
 import { books, generations } from "@/lib/db/schema";
 import { bookLine } from "./prerequisites";
+import { readerProfilePromptContext } from "./reader-profile";
 import { isOwnBook } from "@/lib/library/own-book";
 
 /**
@@ -176,10 +177,13 @@ export async function buildAskRequest(
   book: string,
   question: string,
   passages: Passage[],
+  profileBlock = "",
+  cacheTag = "",
 ): Promise<GenerationRequest> {
   const file = await readPrompt("ask");
   const { system, user } = splitPrompt(file);
   const block = passagesBlock(passages);
+  const fullSystem = profileBlock ? `${system}\n\n${profileBlock}` : system;
   return {
     ownerId,
     bookId,
@@ -188,9 +192,9 @@ export async function buildAskRequest(
     // The paragraph ids let a stored answer show its passages again; the question is what the reader asked.
     options: { question, passages: passages.map((p) => p.sectionId).join(" ") },
     promptName: "ask",
-    promptHash: sha256(file),
+    promptHash: sha256(cacheTag ? `${file}\n\n${cacheTag}` : file),
     input: `Question: ${question}\n\n${block}`,
-    system,
+    system: fullSystem,
     prompt: fill(user, { book, question, passages: block }),
     maxTokens: MAX_TOKENS,
     effort: "low",
@@ -290,7 +294,8 @@ export async function askBook(
   const preferChapter = chapterIndexFromCfi(input.preferCfi);
   const passages = await findPassages(db, ownerId, input.bookId, question, MAX_PASSAGES, preferChapter);
   if (!passages.length) return { found: false, terms: questionTerms(question) };
-  const req = await buildAskRequest(ownerId, input.bookId, await bookLine(db, input.bookId), question, passages);
+  const { promptBlock, cacheTag } = await readerProfilePromptContext(db, ownerId);
+  const req = await buildAskRequest(ownerId, input.bookId, await bookLine(db, input.bookId), question, passages, promptBlock, cacheTag);
   const out = await generate(db, model, req, opts);
   return { found: true, reused: out.reused, answer: viewAsk(out.generation, passages) };
 }

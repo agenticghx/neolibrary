@@ -113,6 +113,29 @@
   cursor: pointer;
 }
 
+.memoryRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-700);
+  font-size: var(--text-xs);
+}
+
+.memoryBtn,
+.memoryLink {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-900);
+  font: inherit;
+  font-size: var(--text-xs);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
 .history {
   display: grid;
   gap: var(--space-2);

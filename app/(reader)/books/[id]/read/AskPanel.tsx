@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { AskResult, AskView, PassageView } from "@/lib/library/ask";
 import { StudyHeader, type StudyBadges, type StudyTab } from "./StudyTabs";
@@ -7,7 +8,7 @@ import own from "./AskPanel.module.css";
 import styles from "./reader.module.css";
 import { aiFetch } from "@/lib/own-keys";
 
-type Data = { estimate: number | null; latest: AskView | null; history?: AskView[]; fake: boolean };
+type Data = { estimate: number | null; latest: AskView | null; history?: AskView[]; fake: boolean; memoryEnabled?: boolean };
 
 const usd = (n: number) => (n < 0.01 ? "under $0.01" : `about $${n.toFixed(2)}`);
 const when = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -44,6 +45,22 @@ export function AskPanel({
   const [missing, setMissing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [memoryOn, setMemoryOn] = useState<boolean | null>(null);
+  const [memoryBusy, setMemoryBusy] = useState(false);
+
+  const toggleMemory = async () => {
+    if (memoryBusy || memoryOn === null) return;
+    const next = !memoryOn;
+    setMemoryOn(next);
+    setMemoryBusy(true);
+    const res = await fetch("/api/account/profile", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ enabled: next }),
+    }).catch(() => null);
+    setMemoryBusy(false);
+    if (!res?.ok) setMemoryOn(!next);
+  };
 
   useEffect(() => {
     let live = true;
@@ -53,6 +70,7 @@ export function AskPanel({
         if (!live) return;
         if (!res.ok) return setError(body.error ?? "Ask could not be opened.");
         setData(body);
+        if (typeof body.memoryEnabled === "boolean") setMemoryOn(body.memoryEnabled);
         const list = Array.isArray(body.history) && body.history.length ? body.history : body.latest ? [body.latest] : [];
         setHistory(list);
         setAnswer(list[0] ?? null);
@@ -134,6 +152,17 @@ export function AskPanel({
             <input type="checkbox" checked={preferChapter} onChange={(e) => setPreferChapter(e.target.checked)} />
             Prioritize current chapter
           </label>
+        ) : null}
+        {memoryOn !== null ? (
+          <div className={own.memoryRow}>
+            <span>{memoryOn ? "Using study memory" : "Study memory paused"}</span>
+            <button type="button" className={own.memoryBtn} disabled={memoryBusy} onClick={() => void toggleMemory()}>
+              {memoryOn ? "Pause" : "Turn on"}
+            </button>
+            <Link href="/account#study-memory" className={own.memoryLink}>
+              Edit
+            </Link>
+          </div>
         ) : null}
         {!data && !error ? <p className={styles.hint}>Opening…</p> : null}
         {data && data.estimate === null ? (
