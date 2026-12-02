@@ -2,14 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { BookCarousel } from "@/components/home/BookCarousel";
 import { LibrarySpines, NotYetGroup } from "@/components/home/Library";
 import { LibraryViews } from "@/components/home/LibraryViews";
+import { LibraryCarouselWithPhysical } from "@/components/physical/LibraryCarouselWithPhysical";
+import { PhysicalShelfView } from "@/components/physical/PhysicalShelfView";
 import { PapersHeaderWithUpload } from "@/components/upload/QuickPaperUpload";
 import { requireUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { coverSigner } from "@/lib/library/covers";
 import { libraryItems, notYetAvailable } from "@/lib/library/home";
+import { listPhysicalCopies } from "@/lib/library/physical";
 import { cachedListCollections } from "@/lib/library/request-cache";
 import { countShelfBooks, listShelf, OLD_SHOWS, parseShow, parseSort, parseStatus, SHOWS, STATUSES, type ReadingStatus } from "@/lib/library/shelf";
 import { addSampleBooksAction, deleteCollectionAction } from "../actions";
@@ -24,12 +26,13 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 }
 export const dynamic = "force-dynamic";
 
-/** /library with these settings (show, status, audio, collection, sort, search), so a chip changes one and keeps the rest. */
-function libraryHref(v: { show?: string; status?: ReadingStatus; audio?: boolean; c?: string; sort?: string; q?: string }) {
+/** /library with these settings (show, status, audio, physical, collection, sort, search), so a chip changes one and keeps the rest. */
+function libraryHref(v: { show?: string; status?: ReadingStatus; audio?: boolean; physical?: boolean; c?: string; sort?: string; q?: string }) {
   const p = new URLSearchParams();
   if (v.show && v.show !== "all") p.set("show", v.show);
   if (v.status && v.status !== "all") p.set("status", v.status);
   if (v.audio) p.set("audio", "1");
+  if (v.physical) p.set("physical", "1");
   if (v.c) p.set("c", v.c);
   if (v.sort) p.set("sort", v.sort);
   if (v.q) p.set("q", v.q);
@@ -40,38 +43,43 @@ function libraryHref(v: { show?: string; status?: ReadingStatus; audio?: boolean
 export default async function LibraryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ sort?: string; q?: string; c?: string; new?: string; show?: string; status?: string; audio?: string }>;
+  searchParams: Promise<{ sort?: string; q?: string; c?: string; new?: string; show?: string; status?: string; audio?: string; physical?: string }>;
 }) {
   const user = await requireUser();
   const given = await searchParams;
   // "?q=a&q=b" arrives as a list: only one search at a time.
   const sp = { ...given, q: typeof given.q === "string" ? given.q : undefined };
   // Books, Audiobooks and PDFs were three filters until 2026-10-29; their old addresses open Books.
-  if (sp.show && Object.hasOwn(OLD_SHOWS, sp.show)) redirect(libraryHref({ ...sp, show: "all", status: parseStatus(sp.status), audio: OLD_SHOWS[sp.show].audio }));
+  if (sp.show && Object.hasOwn(OLD_SHOWS, sp.show)) {
+    redirect(libraryHref({ ...sp, show: "all", status: parseStatus(sp.status), audio: OLD_SHOWS[sp.show].audio, physical: sp.physical === "1" }));
+  }
   const db = await getDb();
   const sort = parseSort(sp.sort);
   const show = parseShow(sp.show);
   const status: ReadingStatus = show === "want" || show === "finished" ? show : parseStatus(sp.status);
   const section: "all" | "papers" = show === "papers" ? "papers" : "all";
-  // Has audio is a filter inside Books only.
+  // Has audio and Physical are filters inside Books only.
   const audio = section === "all" && sp.audio === "1";
+  const physicalOnly = section === "all" && !audio && sp.physical === "1";
   const collectionList = await cachedListCollections(user.id);
   const active = collectionList.find((c) => c.id === sp.c) ?? null;
-  const unfiltered = !sp.q && !active && section === "all" && status === "all" && !audio;
-  const showWaiting = !sp.q && !active && !audio && section === "all" && (status === "all" || status === "want");
-  const filtered = show !== "all" || status !== "all" || audio;
-  const [shelf, totalCount, waitingRows, sign] = await Promise.all([
+  const unfiltered = !sp.q && !active && section === "all" && status === "all" && !audio && !physicalOnly;
+  const showWaiting = !sp.q && !active && !audio && !physicalOnly && section === "all" && (status === "all" || status === "want");
+  const filtered = show !== "all" || status !== "all" || audio || physicalOnly;
+  const sign = await coverSigner();
+  const [shelf, totalCount, waitingRows, physicalData] = await Promise.all([
     listShelf(db, user.id, { sort, q: sp.q, collectionId: active?.id, show: section, status, audio }),
     unfiltered ? Promise.resolve(null) : countShelfBooks(db, user.id),
-    showWaiting ? notYetAvailable(db, user.id) : Promise.resolve([]),
-    coverSigner(),
+    showWaiting || physicalOnly ? notYetAvailable(db, user.id) : Promise.resolve([]),
+    listPhysicalCopies(db, user.id, sign),
   ]);
   const totalBooks = totalCount ?? shelf.length;
   // Books (without Has audio) and Want to Read, with no search and no collection, end with the titles not available yet (D3, D5).
-  const combined = await libraryItems(db, user.id, [...shelf, ...waitingRows], sign);
+  const combined = await libraryItems(db, user.id, [...shelf, ...(showWaiting ? waitingRows : [])], sign);
   const items = combined.slice(0, shelf.length);
-  const waiting = combined.slice(shelf.length);
-  const chipHref = (c?: string) => libraryHref({ show: section, status, audio, c, sort: sp.sort, q: sp.q });
+  const waiting = showWaiting ? combined.slice(shelf.length) : [];
+  const libraryChoices = [...shelf, ...waitingRows].map((b) => ({ id: b.id, title: b.title, author: b.author }));
+  const chipHref = (c?: string) => libraryHref({ show: section, status, audio, physical: physicalOnly, c, sort: sp.sort, q: sp.q });
 
   return (
     <main className={styles.main}>
@@ -89,7 +97,11 @@ export default async function LibraryPage({
           <p className={styles.lede}>
             {filtered
               ? <>
-                  <span>{`${items.length} ${items.length === 1 ? "title" : "titles"}${audio ? " with audio" : ""}${waiting.length ? `, and ${waiting.length} not available yet` : ""}.`}</span>{" "}
+                  <span>
+                    {physicalOnly
+                      ? `${physicalData.copies.length} physical ${physicalData.copies.length === 1 ? "copy" : "copies"}.`
+                      : `${items.length} ${items.length === 1 ? "title" : "titles"}${audio ? " with audio" : ""}${waiting.length ? `, and ${waiting.length} not available yet` : ""}.`}
+                  </span>{" "}
                   <Link href="/library">Show the whole library</Link>
                 </>
               : totalBooks === 0
@@ -116,7 +128,7 @@ export default async function LibraryPage({
       ) : null}
 
       {/* Collections show even before the first book, so New collection (also in the sidebar) always works. */}
-      {totalBooks || collectionList.length || sp.new === "collection" ? (
+      {totalBooks || collectionList.length || sp.new === "collection" || physicalOnly || physicalData.copies.length > 0 ? (
         <section className={styles.browse} aria-label="Browse your library">
           {totalBooks ? (
             <Suspense>
@@ -150,19 +162,28 @@ export default async function LibraryPage({
                 key={key}
                 href={libraryHref({ show: section, status: key, c: active?.id, sort: sp.sort, q: sp.q })}
                 className={styles.chip}
-                aria-current={!audio && status === key ? "page" : undefined}
+                aria-current={!audio && !physicalOnly && status === key ? "page" : undefined}
               >
                 {label}
               </Link>
             ))}
             {section === "all" ? (
-              <Link
-                href={libraryHref({ show: "all", audio: true, c: active?.id, sort: sp.sort, q: sp.q })}
-                className={styles.chip}
-                aria-current={audio ? "page" : undefined}
-              >
-                Has audio
-              </Link>
+              <>
+                <Link
+                  href={libraryHref({ show: "all", audio: true, c: active?.id, sort: sp.sort, q: sp.q })}
+                  className={styles.chip}
+                  aria-current={audio ? "page" : undefined}
+                >
+                  Has audio
+                </Link>
+                <Link
+                  href={libraryHref({ show: "all", physical: true, c: active?.id, sort: sp.sort, q: sp.q })}
+                  className={styles.chip}
+                  aria-current={physicalOnly ? "page" : undefined}
+                >
+                  Physical{physicalData.copies.length ? ` (${physicalData.copies.length})` : ""}
+                </Link>
+              </>
             ) : null}
           </nav>
           <nav className={styles.chips} aria-label="Collections">
@@ -194,10 +215,31 @@ export default async function LibraryPage({
             </form>
           ) : null}
 
-          {items.length ? (
+          {physicalOnly ? (
+            <PhysicalShelfView
+              initialData={{
+                copies: physicalData.copies,
+                stations: physicalData.stations,
+                lastUnpairedScan: physicalData.lastUnpairedScan,
+              }}
+              libraryChoices={libraryChoices}
+              query={sp.q}
+            />
+          ) : items.length ? (
             <LibraryViews
               header={<p className={styles.count}>{items.length === 1 ? "1 title" : `${items.length} titles`}</p>}
-              carousel={<BookCarousel items={items} label="Your library" testId="shelf" />}
+              carousel={
+                <LibraryCarouselWithPhysical
+                  items={items}
+                  label="Your library"
+                  testId="shelf"
+                  initialPhysical={{
+                    copies: physicalData.copies,
+                    stations: physicalData.stations,
+                    lastUnpairedScan: physicalData.lastUnpairedScan,
+                  }}
+                />
+              }
               spines={<LibrarySpines items={items} />}
             />
           ) : (

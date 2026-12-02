@@ -42,7 +42,21 @@ function mayDrift() {
  * title and what you can do with it in a pill; the others tilt away a little. Every cover is an ordinary link,
  * in order, so Tab walks the strip.
  */
-export function BookCarousel({ items, label, testId = "carousel", demo = false }: { items: LibraryItem[]; label: string; testId?: string; /** The design page's sample books link nowhere. */ demo?: boolean }) {
+export function BookCarousel({
+  items,
+  label,
+  testId = "carousel",
+  demo = false,
+  onOpenPhysical,
+}: {
+  items: LibraryItem[];
+  label: string;
+  testId?: string;
+  /** The design page's sample books link nowhere. */
+  demo?: boolean;
+  /** Option A: opens the Shelf Spotlight & RFID drawer when a physical copy badge is clicked. */
+  onOpenPhysical?: (bookId: string) => void;
+}) {
   const strip = useRef<HTMLUListElement>(null);
   const [current, setCurrent] = useState(0);
   const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
@@ -298,6 +312,18 @@ export function BookCarousel({ items, label, testId = "carousel", demo = false }
                   </span>
                 ) : null}
               </Link>
+              {b.physical && !demo ? (
+                <button
+                  type="button"
+                  className={styles.physicalChip}
+                  data-testid="physical-location-chip"
+                  title={`Physical copy: ${b.physical.location}`}
+                  onClick={() => onOpenPhysical?.(b.id)}
+                >
+                  <span className={styles.physicalDot} data-zone={b.physical.zone} aria-hidden="true" />
+                  <span className={styles.physicalText}>{b.physical.location}</span>
+                </button>
+              ) : null}
             </li>
           );
         })}

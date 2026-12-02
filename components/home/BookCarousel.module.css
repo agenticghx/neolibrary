@@ -178,6 +178,58 @@
   rotate: -90deg;
 }
 
+/* Option A: quiet physical location line beneath a cover when a physical copy is tracked. */
+.physicalChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  margin: var(--space-1) auto 0;
+  padding: var(--space-0) var(--space-2);
+  border: var(--border-hair) solid var(--panel-edge);
+  border-radius: var(--radius-md);
+  background-color: var(--panel);
+  color: var(--ink-700);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.physicalChip:hover {
+  border-color: var(--accent);
+  color: var(--ink-900);
+}
+
+.physicalDot {
+  flex: none;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  background-color: var(--accent);
+}
+
+.physicalDot[data-zone="bag"] {
+  background-color: var(--gn-person);
+}
+
+.physicalDot[data-zone="work"] {
+  background-color: var(--gn-family);
+}
+
+.physicalDot[data-zone="lent"] {
+  background-color: var(--gn-warn);
+}
+
+.physicalDot[data-zone="other"] {
+  background-color: var(--ink-500);
+}
+
+.physicalText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* A phone swipes; the arrows would cover the neighbouring books. */
 @media (width <= 48rem) {
   .carousel {

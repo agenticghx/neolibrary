@@ -3,11 +3,13 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AttachFile } from "@/components/AttachFile";
 import { Cover } from "@/components/Cover";
+import { PhysicalBookControl } from "@/components/physical/PhysicalBookControl";
 import { requireUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { coverSigner } from "@/lib/library/covers";
 import { KIND_WORDS } from "@/lib/library/path-words";
 import { getBook } from "@/lib/library/paths";
+import { listPhysicalCopies } from "@/lib/library/physical";
 import { getBatchModel } from "@/lib/ai";
 import { mayMakeTextEditions, pdfTextEditionForPage, textEditionForPage } from "@/lib/library/text-edition";
 import { getStorage } from "@/lib/storage";
@@ -55,7 +57,8 @@ export default async function BookPage({
   // Most of this page needs the book file (its chapters, collections, questions, audiobooks).
   const hasFile = available.read;
   const paper = book.kind === "paper" ? { byline: byline(book) || book.author || "", doi: book.doi, pmid: book.pmid } : null;
-  const [inCollections, marks, reread, audiobooks, textEdition, fromText, by, sharedCopies, sign] = await Promise.all([
+  const sign = await coverSigner();
+  const [inCollections, marks, reread, audiobooks, textEdition, fromText, by, sharedCopies, physicalData] = await Promise.all([
     hasFile ? collectionsForBook(db, user.id, book.id) : Promise.resolve([]),
     listAnnotations(db, user.id, book.id),
     hasFile ? needsReread(db, user.id, book.id) : Promise.resolve([]),
@@ -66,8 +69,14 @@ export default async function BookPage({
     hasFile && book.fileType === "pdf" && mayMakeTextEditions(user) ? pdfTextEditionForPage(db, user.id, book.id) : Promise.resolve(null),
     paper ? sharedBy(db, book) : Promise.resolve(null),
     paper && user.role === "admin" ? copiesOf(db, [book.id]) : Promise.resolve(new Map<string, number>()),
-    coverSigner(),
+    listPhysicalCopies(db, user.id, sign),
   ]);
+  const physicalCopy = physicalData.copies.find((c) => c.bookId === book.id) ?? null;
+  const physicalCatalog = {
+    copies: physicalData.copies,
+    stations: physicalData.stations,
+    lastUnpairedScan: physicalData.lastUnpairedScan,
+  };
   const count = (k: string) => marks.filter((a) => a.kind === k).length;
   const pinnedCount = marks.filter((a) => a.picture).length;
   const voiceCount = count("voice");
@@ -181,6 +190,12 @@ export default async function BookPage({
               </button>
             </form>
           </div>
+          <PhysicalBookControl
+            book={{ id: book.id, title: book.title, author: book.author }}
+            initialCopy={physicalCopy}
+            initialCatalog={physicalCatalog}
+            variant="card"
+          />
           {places.length ? (
             <ul className={styles.places}>
               {places.map((p) => (
@@ -339,6 +354,12 @@ export default async function BookPage({
                 {textEdition && !fromText ? <TextEdition bookId={book.id} initial={textEdition} /> : null}
                 {hasFile && book.fileType ? <AudiobookUpload bookId={book.id} imports={audiobooks} /> : null}
                 {!paper ? <PaperDetails bookId={book.id} paper={paper} sharing={sharing} /> : null}
+                <PhysicalBookControl
+                  book={{ id: book.id, title: book.title, author: book.author }}
+                  initialCopy={physicalCopy}
+                  initialCatalog={physicalCatalog}
+                  variant="manage"
+                />
 
                 {hasFile && !places.length ? (
                   <details className={styles.remove}>
