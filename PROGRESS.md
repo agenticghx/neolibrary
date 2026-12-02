@@ -198,6 +198,13 @@ Never blocks the loop. Newest first.
 
 Older entries are in `docs/ledger-archive/`, one file a month, newest first (moved there by `scripts/archive-ledger.py`; nothing was reworded).
 
+### 2026-12-01 19:18 · Antigravity · Add "Plan from a goal" shortcut on /paths/new
+- **Done:** Added a quiet `Plan from a goal` link in the header row of `/paths/new` (`app/(app)/paths/new/page.tsx`) so clicking `+ New path` in the sidebar immediately offers the goal-based path planner without needing to click the `Paths` heading first.
+- **Key paths:** app/(app)/paths/new/page.tsx; PROGRESS.md
+- **Commands that worked:** npm run lint && npm run typecheck && node scripts/check-pr-hygiene.mjs
+- **Known issues / blockers:** `/paths/new` reference screenshots (`e2e/__screenshots__/path-new-*.png`) will be refreshed from CI's Linux build if flagged.
+- **Exact next steps:** 1. Watch PR CI, refresh Linux `path-new` reference screenshots if flagged, merge to `main`, and verify live deploy + `/api/health`.
+
 ### 2026-12-01 11:11 · Antigravity · Path from a Goal (/paths/goal, Option A): paced AI reading plans sized to measured reading speed
 - **Done:** Implemented Samuel's approved Option A for "A Path from a Goal" with zero database migrations: (1) added `prompts/path-from-goal.md` and `lib/library/path-from-goal.ts` combining the reader's measured reading speed (`reading_sessions` WPM, defaulting to 238 WPM), their real shelf catalog (`books`), and Study memory (`readerProfilePromptContext`) to draft a structured, word-budgeted multi-section reading Path with cost estimate and free cache re-serves; (2) reserved the `"goal"` slug in `lib/library/paths.ts` and added `FakeModel` support in `lib/ai/fake.ts`; (3) added `app/api/paths/goal/route.ts` (`POST` to draft, `PUT` to save directly into real `paths`, `pillars`, and `slots` via `createPath`/`addSection`/`addTitle`); (4) built the focused `/paths/goal` studio (`app/(app)/paths/goal/page.tsx`, `GoalPathClient.tsx`, `page.module.css`) with live timeframe/daily-minute budget calculations, editable title and removable items, plus a quiet `Plan from a goal` link beside `New path` on `/paths` (`app/(app)/paths/page.tsx`, `page.module.css`). Added PGlite unit tests in `lib/library/path-from-goal.test.ts`.
 - **Key paths:** prompts/path-from-goal.md; lib/library/path-from-goal.ts; lib/library/path-from-goal.test.ts; lib/library/paths.ts; lib/ai/fake.ts; app/api/paths/goal/route.ts; app/(app)/paths/goal/page.tsx; app/(app)/paths/goal/GoalPathClient.tsx; app/(app)/paths/goal/page.module.css; app/(app)/paths/page.tsx; app/(app)/paths/page.module.css; PROGRESS.md
