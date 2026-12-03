@@ -248,13 +248,13 @@ test("each library filter shows exactly its titles, with the right count", async
     await page.goto(`/library?show=${old}`);
     await expect(page).toHaveURL(now);
   }
-  // On a phone, the Library tab switches between Books and Papers; Status pills filter All, Want to Read, Finished, and Has audio.
+  // On a phone, the Library tab switches between Books and Papers; Status pills filter All, Want to Read, Finished, Has audio, and Physical.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/library");
   const chips = page.getByRole("navigation", { name: "Filters" });
   await expect(chips.getByRole("link")).toHaveText(["Books", "Papers"]);
   const statusNav = page.getByRole("navigation", { name: "Status", exact: true });
-  await expect(statusNav.getByRole("link")).toHaveText(["All", "Want to Read", "Finished", "Has audio"]);
+  await expect(statusNav.getByRole("link")).toHaveText(["All", "Want to Read", "Finished", "Has audio", "Physical"]);
   await statusNav.getByRole("link", { name: "Has audio" }).click();
   await expect(page).toHaveURL(/\/library\?audio=1$/);
   await expect(statusNav.getByRole("link", { name: "Has audio" })).toHaveAttribute("aria-current", "page");

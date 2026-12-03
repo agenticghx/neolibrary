@@ -5,6 +5,7 @@ import { annotations, books, type Book } from "@/lib/db/schema";
 import { toAnnotation, type Annotation } from "./annotations";
 import { availabilityOf, type Availability } from "./availability";
 import { audiobookBookIds, narrationOn, savedTrackBookIds } from "./listenable";
+import { physicalMapForOwner, type PhysicalBookSummary } from "./physical";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -148,6 +149,8 @@ export type LibraryItem = {
   audiobook: boolean;
   /** M41 R3: a research paper's card line ("Greco, Bravo and Parsons · 1995 · Pharmacol Rev"); null for a book. */
   paper?: string | null;
+  /** Physical copy location & RFID metadata when tracked (Option A). */
+  physical?: PhysicalBookSummary | null;
 };
 
 /** Adds availability and marks to books, with one query each for audiobooks and notes. */
@@ -159,10 +162,11 @@ export async function libraryItems(
   narration: boolean = narrationOn(),
 ): Promise<LibraryItem[]> {
   const bookIds = list.map((b) => b.id);
-  const [audio, savedTracks, noted] = await Promise.all([
+  const [audio, savedTracks, noted, physicalMap] = await Promise.all([
     audiobookBookIds(db, ownerId, bookIds),
     narration ? Promise.resolve(new Set<string>()) : savedTrackBookIds(db, ownerId, bookIds),
     bookIdsWithNotes(db, ownerId),
+    physicalMapForOwner(db, ownerId),
   ]);
   return list.map((b) => ({
     id: b.id,
@@ -177,6 +181,7 @@ export async function libraryItems(
     notes: noted.has(b.id),
     audiobook: audio.has(b.id),
     paper: b.kind === "paper" ? byline(b) || b.author || "Research paper" : null,
+    physical: physicalMap.get(b.id) ?? null,
   }));
 }
 

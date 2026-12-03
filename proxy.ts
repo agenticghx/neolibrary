@@ -102,7 +102,8 @@ export function proxy(req: NextRequest) {
 function gate(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const isApi = pathname.startsWith("/api/");
-  const agent = pathname.startsWith("/api/agent/") && /^Bearer\s/i.test(req.headers.get("authorization") ?? "");
+  const hasBearer = /^Bearer\s/i.test(req.headers.get("authorization") ?? "");
+  const agent = (pathname.startsWith("/api/agent/") || pathname === "/api/physical" || pathname.startsWith("/api/physical/")) && hasBearer;
   const allowed = PUBLIC.some((re) => re.test(pathname)) || req.cookies.has("nl_session") || agent;
   if (!allowed) {
     if (pathname.startsWith("/api/agent/")) return agentUnauthorised();
