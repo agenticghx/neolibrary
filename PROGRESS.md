@@ -3,7 +3,7 @@ project: Neolibrary
 status: active
 owner: Samuel Ahuno
 team: Claude cloud sessions (builders)
-next_action: Watch PR CI for physical book tracking & RFID (Option A), refresh Linux library screenshots if flagged, and verify deploy.
+next_action: Run Phase 0 SparkFun M7E Hecto bench test (docs/physical-books-rfid-plan.md) once Samuel's hardware order arrives.
 blockers: Samuel-only: keys, sign-in, verdicts, Open unknowns rows 12, 13, 21 (e) and 32; see Waiting on Samuel.
 updated: 2026-12-02
 shared_copy: none
@@ -197,6 +197,13 @@ Never blocks the loop. Newest first.
 ## Log
 
 Older entries are in `docs/ledger-archive/`, one file a month, newest first (moved there by `scripts/archive-ledger.py`; nothing was reworded).
+
+### 2026-12-02 21:24 · Antigravity · Record full Tier 3 physical book & UHF RFID plan in docs/physical-books-rfid-plan.md
+- **Done:** Saved the complete Tier 3 physical book tracking and UHF RFID hardware/rollout plan to `docs/physical-books-rfid-plan.md` (covering all 4 phases, verified 2026-12-02 US FCC SKUs and prices, the 5 radio physics fixes including 3-position tag staggering, the 10-minute Phase 0 bench-test checklist, and "Done when" criteria) so future sessions have the full plan alongside the code merged in PR #433.
+- **Key paths:** docs/physical-books-rfid-plan.md; PROGRESS.md
+- **Commands that worked:** npm run lint && node scripts/check-pr-hygiene.mjs origin/main
+- **Known issues / blockers:** Waiting on Samuel's Phase 0 SparkFun hardware order (`WRL-24738` + `WRL-31965`) before running the bench test and starting Phase 1.
+- **Exact next steps:** 1. Watch docs PR CI and confirm auto-merge. 2. Run Phase 0 bench test once hardware arrives.
 
 ### 2026-12-02 18:38 · Antigravity · Physical book tracking & UHF RFID engine (Option A, zero migrations)
 - **Done:** Implemented Samuel's approved Option A for physical book tracking and Tier 3 UHF RFID integration with zero database migrations: (1) added `lib/library/physical.ts` storing per-user physical copies, RFID stations, live unpaired scans, and iPhone presence in `app_settings` (`physical-library:<userId>`), with EPC normalization/uniqueness, paper-only book creation, 15-min heartbeat deduplication, Home bag-drop → In bag → Work presence transitions, and handheld wand bulk shelf sweeps with missing-book detection; (2) added dual-auth (session cookie or Bearer API token) helper `lib/auth/physical.ts`, allowed Bearer auth on `/api/physical*` in `proxy.ts`, and added `app/api/physical/route.ts` (`GET`/`PUT`/`DELETE`) + `app/api/physical/rfid/route.ts` (`POST`); (3) built Option A UI in `components/physical/` (`PhysicalDrawer.tsx`, `PhysicalShelfView.tsx`, `PhysicalBookControl.tsx`, `LibraryCarouselWithPhysical.tsx`) wired into `/library` (`Physical` status pill, quiet cover location badges, slide-over Shelf Spotlight & 3-second RFID pairing drawer) and `/books/[id]` (inline Physical copy bar + Manage book control), updating `e2e/home.spec.ts` Status links; (4) added `scripts/rfid-bridge.py` for the Phase 0 SparkFun M7E Hecto (`WRL-24738`) USB-C bench test, live Neolibrary sync, and shelf sweeps; (5) added PGlite tests in `lib/library/physical.test.ts`.
