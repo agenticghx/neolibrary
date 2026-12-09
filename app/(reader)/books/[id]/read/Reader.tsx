@@ -7,6 +7,8 @@ import { describeRefused } from "@/lib/outbox";
 import { downloadBook, downloadedWords } from "@/lib/reader/download";
 import type { BookPaceData } from "@/lib/reader/reading-speed";
 import type { StudyBadges } from "./StudyTabs";
+import { StudyAngleProvider } from "./StudyAngleContext";
+import type { BookAngle } from "@/lib/library/book-angle";
 import type { CrossLink } from "@/lib/library/crosslinks";
 import { type Sticker } from "@/lib/library/stickers";
 import { CrossLinksPanel } from "./CrossLinksPanel";
@@ -38,7 +40,7 @@ import { turnWithSpine, type SpineBook } from "@/lib/reader/spine-fold";
 import { scrollsItself, wheelTurner } from "@/lib/reader/swipe-turn";
 import { canWrapColumns, spreadPitch, spreadTurn } from "@/lib/reader/spread-scroll";
 import type { WhereWereWe } from "@/lib/library/where-were-we";
-import { AskPanel } from "./AskPanel";
+import { AskPanel, type CounterpointSeed } from "./AskPanel";
 import { NeedToKnowPanel } from "./NeedToKnowPanel";
 import { XrayPanel } from "./XrayPanel";
 import { GenealogyPanel } from "./GenealogyPanel";
@@ -124,6 +126,8 @@ export function Reader(props: {
   paceData?: BookPaceData | null;
   /** Quiet cached counts for the 6 Study tabs (Option A). */
   studyBadges?: StudyBadges;
+  /** Per-book reading angle (Option A), shaping all Study AI tools for this book. */
+  initialBookAngle?: BookAngle;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -171,8 +175,48 @@ export function Reader(props: {
   // A PDF's number of pages (each page is a section), for "Go to page" (M20); 0 for an EPUB.
   const [pageCount, setPageCount] = useState(0);
   const [panel, setPanel] = useState<ReaderPanel>("none");
-  // Study Wave 2: optional prefilled question when opened via SelectionBar -> Ask.
-  const [askSeed, setAskSeed] = useState<{ key: number; question: string }>({ key: 0, question: "" });
+  // Study Wave 2 + Counterpoint Option A: optional prefilled Ask question or Counterpoint passage.
+  const [askSeed, setAskSeed] = useState<{
+    key: number;
+    mode: "ask" | "counterpoint";
+    question: string;
+    counterpoint: CounterpointSeed | null;
+  }>({ key: 0, mode: "ask", question: "", counterpoint: null });
+  const [bookAngle, setBookAngle] = useState<BookAngle>(() => props.initialBookAngle ?? { text: "", paused: false });
+  const [angleBusy, setAngleBusy] = useState(false);
+  const saveBookAngle = useCallback(
+    async (patch: Partial<BookAngle>) => {
+      if (props.visitor || angleBusy) return false;
+      const prev = bookAngle;
+      const optimistic: BookAngle = {
+        text: typeof patch.text === "string" ? patch.text.trim().slice(0, 240) : prev.text,
+        paused: typeof patch.paused === "boolean" ? patch.paused : prev.paused,
+      };
+      if (!optimistic.text) optimistic.paused = false;
+      setBookAngle(optimistic);
+      setAngleBusy(true);
+      try {
+        const res = await fetch(`/api/books/${props.bookId}/angle`, {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(patch),
+        });
+        if (!res.ok) {
+          setBookAngle(prev);
+          return false;
+        }
+        const saved = (await res.json()) as BookAngle;
+        setBookAngle(saved);
+        return true;
+      } catch {
+        setBookAngle(prev);
+        return false;
+      } finally {
+        setAngleBusy(false);
+      }
+    },
+    [props.visitor, props.bookId, angleBusy, bookAngle],
+  );
   // X-ray on the page (M32 X2): the name whose card is open, the names on the screen, and each chapter's marks
   // (fetched once, drawn on its overlay).
   const [xrayCard, setXrayCard] = useState<string | null>(null);
@@ -1359,38 +1403,68 @@ export function Reader(props: {
           />
         ) : null}
 
-        {panel === "know" && where.cfi ? (
-          <NeedToKnowPanel key={where.chapter} bookId={props.bookId} cfi={where.cfi} onTab={setPanel} visitor={Boolean(props.visitor)} badges={props.studyBadges} />
-        ) : null}
-        {panel === "questions" && where.cfi ? (
-          <QuestionsPanel key={where.chapter} bookId={props.bookId} cfi={where.cfi} onTab={setPanel} visitor={Boolean(props.visitor)} badges={props.studyBadges} />
-        ) : null}
-        {panel === "ask" ? (
-          <AskPanel
-            key={askSeed.key}
-            bookId={props.bookId}
-            cfi={where.cfi}
-            initialQuestion={askSeed.question}
-            onTab={setPanel}
-            badges={props.studyBadges}
-            onGo={(cfi, close) => {
-              void view.current?.goTo(cfi);
-              if (close) setPanel("none");
-            }}
-          />
-        ) : null}
+        {props.visitor ? (
+          <>
+            {panel === "know" && where.cfi ? (
+              <NeedToKnowPanel key={where.chapter} bookId={props.bookId} cfi={where.cfi} onTab={setPanel} visitor badges={props.studyBadges} />
+            ) : null}
+            {panel === "questions" && where.cfi ? (
+              <QuestionsPanel key={where.chapter} bookId={props.bookId} cfi={where.cfi} onTab={setPanel} visitor badges={props.studyBadges} />
+            ) : null}
+          </>
+        ) : (
+          <StudyAngleProvider angle={bookAngle} busy={angleBusy} onSave={saveBookAngle}>
+            {panel === "know" && where.cfi ? (
+              <NeedToKnowPanel key={where.chapter} bookId={props.bookId} cfi={where.cfi} onTab={setPanel} visitor={false} badges={props.studyBadges} />
+            ) : null}
+            {panel === "questions" && where.cfi ? (
+              <QuestionsPanel key={where.chapter} bookId={props.bookId} cfi={where.cfi} onTab={setPanel} visitor={false} badges={props.studyBadges} />
+            ) : null}
+            {panel === "ask" ? (
+              <AskPanel
+                key={askSeed.key}
+                bookId={props.bookId}
+                cfi={where.cfi}
+                initialQuestion={askSeed.question}
+                initialMode={askSeed.mode}
+                initialCounterpoint={askSeed.counterpoint}
+                onTab={setPanel}
+                badges={props.studyBadges}
+                onGo={(cfi, close) => {
+                  void view.current?.goTo(cfi);
+                  if (close) setPanel("none");
+                }}
+                onSaveCounterpointNote={async ({ cfi: noteCfi, quote, prefix, suffix, body }) => {
+                  if (noteCfi) {
+                    const a: Annotation = await create({
+                      kind: "highlight",
+                      cfi: noteCfi,
+                      quote: { exact: quote, prefix: prefix ?? "", suffix: suffix ?? "" },
+                      color: "amber",
+                      body,
+                    });
+                    await reload();
+                    if (a.cfi) await view.current?.addAnnotation({ value: a.cfi });
+                  } else {
+                    await addBookNote(`“${quote}”\n\n${body}`);
+                  }
+                }}
+              />
+            ) : null}
 
-        {panel === "explain" && where.cfi ? (
-          <ExplainPanel key={where.chapter} bookId={props.bookId} readerId={props.readerId} cfi={where.cfi} onTab={setPanel} badges={props.studyBadges} onGo={(cfi, close) => { void view.current?.goTo(cfi); if (close) setPanel("none"); }} onSaved={() => void reload()} />
-        ) : null}
+            {panel === "explain" && where.cfi ? (
+              <ExplainPanel key={where.chapter} bookId={props.bookId} readerId={props.readerId} cfi={where.cfi} onTab={setPanel} badges={props.studyBadges} onGo={(cfi, close) => { void view.current?.goTo(cfi); if (close) setPanel("none"); }} onSaved={() => void reload()} />
+            ) : null}
 
-        {panel === "xray" && where.cfi ? (
-          <XrayPanel bookId={props.bookId} cfi={where.cfi} onPage={onPage} onTab={setPanel} badges={props.studyBadges} onGo={(cfi) => void view.current?.goTo(cfi)} onGenealogy={openGenealogy} />
-        ) : null}
+            {panel === "xray" && where.cfi ? (
+              <XrayPanel bookId={props.bookId} cfi={where.cfi} onPage={onPage} onTab={setPanel} badges={props.studyBadges} onGo={(cfi) => void view.current?.goTo(cfi)} onGenealogy={openGenealogy} />
+            ) : null}
 
-        {panel === "genealogy" && where.cfi ? (
-          <GenealogyPanel bookId={props.bookId} cfi={where.cfi} onTab={setPanel} badges={props.studyBadges} onOpen={(data, v, focus) => setGenealogy({ data, view: v, focus })} />
-        ) : null}
+            {panel === "genealogy" && where.cfi ? (
+              <GenealogyPanel bookId={props.bookId} cfi={where.cfi} onTab={setPanel} badges={props.studyBadges} onOpen={(data, v, focus) => setGenealogy({ data, view: v, focus })} />
+            ) : null}
+          </StudyAngleProvider>
+        )}
 
         {panel === "links" ? <CrossLinksPanel links={links} /> : null}
 
@@ -1470,7 +1544,29 @@ export function Reader(props: {
           }}
           onAsk={() => {
             const snippet = selection.exact.replace(/\s+/g, " ").trim().slice(0, 140);
-            setAskSeed((prev) => ({ key: prev.key + 1, question: `What does the book say about “${snippet}”?` }));
+            setAskSeed((prev) => ({
+              key: prev.key + 1,
+              mode: "ask",
+              question: `What does the book say about “${snippet}”?`,
+              counterpoint: null,
+            }));
+            clearSelection();
+            setPanel("ask");
+          }}
+          onCounterpoint={() => {
+            const picked = selection;
+            setAskSeed((prev) => ({
+              key: prev.key + 1,
+              mode: "counterpoint",
+              question: "",
+              counterpoint: {
+                quote: picked.exact.replace(/\s+/g, " ").trim(),
+                cfi: picked.cfi,
+                prefix: picked.prefix,
+                suffix: picked.suffix,
+                chapter: where.chapter,
+              },
+            }));
             clearSelection();
             setPanel("ask");
           }}

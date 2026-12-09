@@ -5,7 +5,7 @@ owner: Samuel Ahuno
 team: Claude cloud sessions (builders)
 next_action: Run Phase 0 SparkFun M7E Hecto bench test (docs/physical-books-rfid-plan.md) once Samuel's hardware order arrives.
 blockers: Samuel-only: keys, sign-in, verdicts, Open unknowns rows 12, 13, 21 (e) and 32; see Waiting on Samuel.
-updated: 2026-12-02
+updated: 2026-12-09
 shared_copy: none
 ---
 
@@ -197,6 +197,13 @@ Never blocks the loop. Newest first.
 ## Log
 
 Older entries are in `docs/ledger-archive/`, one file a month, newest first (moved there by `scripts/archive-ledger.py`; nothing was reworded).
+
+### 2026-12-09 08:22 · Antigravity · Counterpoint & Per-Book Reading Angle (Option A, zero migrations)
+- **Done:** Implemented Samuel's approved Option A for critical-reading **Counterpoint** and **Per-book reading angle** with zero database migrations: (1) added `lib/library/book-angle.ts` + `app/api/books/[id]/angle/route.ts` storing each book's reading angle (`text`, `paused`) in `app_settings` (`book-angle:<userId>:<bookId>`) and combining it cleanly with Study memory in `lib/library/ask.ts`, `lib/library/counterpoint.ts`, `lib/library/prerequisites.ts`, `lib/library/explain-back.ts`, and `lib/library/questions.ts`; (2) added `prompts/counterpoint.md`, `lib/library/counterpoint.ts`, `app/api/books/[id]/counterpoint/route.ts`, and deterministic `FakeModel` support (`lib/ai/fake.ts`) storing structured critiques (`pushback` with clickable `[n]` book citations, `assumptions`, optional `angleNote`, provenance, and free cache re-serves) in `generations` (`kind = 'counterpoint'`), counted in `lib/library/study-badges.ts`; (3) wired Option A UI into `SelectionBar.tsx` (`Counterpoint` beside `Ask`), `StudyAngleContext.tsx` + `StudyTabs.tsx` / `StudyTabs.module.css` (quiet collapsible 1-line `Reading angle · this book` strip inside the sticky `StudyHeader`, hidden for visitors), `AskPanel.tsx` / `AskPanel.module.css` (`Answer from book | Counterpoint` switch, cost estimate, clickable citations, 1-click `Save as note` attaching an amber highlight/note, and `Saved counterpoints` history), `Reader.tsx`, and `app/(reader)/books/[id]/read/page.tsx`; (4) added PGlite unit tests in `lib/library/counterpoint.test.ts`.
+- **Key paths:** prompts/counterpoint.md; lib/library/book-angle.ts; lib/library/counterpoint.ts; lib/library/counterpoint.test.ts; lib/ai/fake.ts; lib/library/ask.ts; lib/library/prerequisites.ts; lib/library/explain-back.ts; lib/library/questions.ts; lib/library/study-badges.ts; app/api/books/[id]/angle/route.ts; app/api/books/[id]/counterpoint/route.ts; app/(reader)/books/[id]/read/StudyAngleContext.tsx; app/(reader)/books/[id]/read/StudyTabs.tsx; app/(reader)/books/[id]/read/StudyTabs.module.css; app/(reader)/books/[id]/read/SelectionBar.tsx; app/(reader)/books/[id]/read/AskPanel.tsx; app/(reader)/books/[id]/read/AskPanel.module.css; app/(reader)/books/[id]/read/Reader.tsx; app/(reader)/books/[id]/read/page.tsx; PROGRESS.md
+- **Commands that worked:** npm run lint && npm run typecheck && npx vitest run lib/library/counterpoint.test.ts lib/library/ask.test.ts lib/library/prerequisites.test.ts lib/library/questions.test.ts lib/library/explain-back.test.ts lib/library/study-wave1.test.ts lib/tokens.test.ts lib/glyphs.test.ts lib/library/own-book.test.ts
+- **Known issues / blockers:** None.
+- **Exact next steps:** 1. Watch PR CI, refresh Linux screenshots if flagged, confirm auto-merge to `main`, and verify live deploy + `/api/health`. 2. Run Phase 0 SparkFun bench test once hardware arrives.
 
 ### 2026-12-02 21:24 · Antigravity · Record full Tier 3 physical book & UHF RFID plan in docs/physical-books-rfid-plan.md
 - **Done:** Saved the complete Tier 3 physical book tracking and UHF RFID hardware/rollout plan to `docs/physical-books-rfid-plan.md` (covering all 4 phases, verified 2026-12-02 US FCC SKUs and prices, the 5 radio physics fixes including 3-position tag staggering, the 10-minute Phase 0 bench-test checklist, and "Done when" criteria) so future sessions have the full plan alongside the code merged in PR #433.

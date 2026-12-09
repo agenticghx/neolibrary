@@ -9,6 +9,7 @@ import { books, sections } from "@/lib/db/schema";
 import { getStyles } from "./ai-style";
 import { sectionForCfi } from "./annotations";
 import { styleStrictness, type Style } from "./levels";
+import { bookAnglePromptContext, combinePromptContexts } from "./book-angle";
 import { readerProfilePromptContext } from "./reader-profile";
 import { isOwnBook } from "@/lib/library/own-book";
 
@@ -118,7 +119,11 @@ async function buildRequest(db: Db, ownerId: string, bookId: string, chapter: Ch
   const text = await chapterText(db, bookId, chapter);
   const file = await readPrompt("prerequisites");
   const instruction = await styleInstruction(style);
-  const { promptBlock, cacheTag } = await readerProfilePromptContext(db, ownerId);
+  const [profileCtx, angleCtx] = await Promise.all([
+    readerProfilePromptContext(db, ownerId),
+    bookAnglePromptContext(db, ownerId, bookId),
+  ]);
+  const { promptBlock, cacheTag } = combinePromptContexts(profileCtx, angleCtx);
   const { system, user } = splitPrompt(file);
   const baseSystem = fill(system, { style: instruction.text });
   return {

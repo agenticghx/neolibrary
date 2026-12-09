@@ -4,6 +4,7 @@ import type { TextModel } from "@/lib/ai/model";
 import { fill, readPrompt, sha256, splitPrompt } from "@/lib/ai/prompts";
 import type { Db } from "@/lib/db/client";
 import { books, generations } from "@/lib/db/schema";
+import { bookAnglePromptContext, combinePromptContexts } from "./book-angle";
 import { bookLine } from "./prerequisites";
 import { readerProfilePromptContext } from "./reader-profile";
 import { isOwnBook } from "@/lib/library/own-book";
@@ -294,7 +295,11 @@ export async function askBook(
   const preferChapter = chapterIndexFromCfi(input.preferCfi);
   const passages = await findPassages(db, ownerId, input.bookId, question, MAX_PASSAGES, preferChapter);
   if (!passages.length) return { found: false, terms: questionTerms(question) };
-  const { promptBlock, cacheTag } = await readerProfilePromptContext(db, ownerId);
+  const [profileCtx, angleCtx] = await Promise.all([
+    readerProfilePromptContext(db, ownerId),
+    bookAnglePromptContext(db, ownerId, input.bookId),
+  ]);
+  const { promptBlock, cacheTag } = combinePromptContexts(profileCtx, angleCtx);
   const req = await buildAskRequest(ownerId, input.bookId, await bookLine(db, input.bookId), question, passages, promptBlock, cacheTag);
   const out = await generate(db, model, req, opts);
   return { found: true, reused: out.reused, answer: viewAsk(out.generation, passages) };

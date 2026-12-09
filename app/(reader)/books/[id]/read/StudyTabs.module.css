@@ -48,3 +48,111 @@
 .tabs .tab:last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
+
+.angleStrip {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: var(--border-hair) solid var(--rule);
+  border-radius: var(--radius-md);
+  background-color: var(--paper);
+}
+
+.angleRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.angleLabel {
+  color: var(--ink-500);
+  font-size: var(--text-chart-sm);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+
+.angleActions {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-2);
+}
+
+.angleLink {
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  color: var(--ink-900);
+  font: inherit;
+  font-size: var(--text-xs);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.angleLink:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.angleText {
+  margin: 0;
+  color: var(--ink-900);
+  font-size: var(--text-xs);
+  line-height: var(--leading-ui);
+}
+
+.anglePaused {
+  color: var(--ink-500);
+  text-decoration: line-through;
+}
+
+.angleEditor {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+}
+
+.angleInput {
+  width: 100%;
+  min-height: var(--space-7);
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-hair) solid var(--rule);
+  border-radius: var(--radius-md);
+  background-color: var(--paper-raised);
+  color: var(--ink-900);
+  font: inherit;
+  font-size: var(--text-xs);
+  line-height: var(--leading-ui);
+  resize: vertical;
+}
+
+.anglePresets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.presetPill {
+  padding: var(--space-0) var(--space-2);
+  border: var(--border-hair) solid var(--rule);
+  border-radius: var(--radius-pill);
+  background-color: var(--paper-raised);
+  color: var(--ink-700);
+  font: inherit;
+  font-size: var(--text-chart-sm);
+  cursor: pointer;
+}
+
+.presetPill:hover {
+  border-color: var(--accent);
+  color: var(--ink-900);
+}
+
+.angleBtns {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

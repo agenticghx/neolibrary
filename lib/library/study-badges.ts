@@ -25,7 +25,7 @@ export async function studyBadgesFor(db: Db, ownerId: string, bookId: string): P
       (SELECT count(*)::int FROM genealogy_links WHERE book_id = ${bookId}) AS "genealogyCount",
       (SELECT count(*)::int FROM generations WHERE owner_id = ${ownerId} AND book_id = ${bookId} AND kind = 'prerequisites') AS "knowCount",
       (SELECT count(*)::int FROM generations WHERE owner_id = ${ownerId} AND book_id = ${bookId} AND kind = 'questions') AS "questionsCount",
-      (SELECT count(*)::int FROM generations WHERE owner_id = ${ownerId} AND book_id = ${bookId} AND kind = 'ask') AS "askCount",
+      (SELECT count(*)::int FROM generations WHERE owner_id = ${ownerId} AND book_id = ${bookId} AND kind IN ('ask', 'counterpoint')) AS "askCount",
       (SELECT count(*)::int FROM generations WHERE owner_id = ${ownerId} AND book_id = ${bookId} AND kind = 'explain-back') AS "explainCount"
   `);
   const rows = (Array.isArray(res) ? res : (res as { rows: unknown[] }).rows) as BadgeRow[];
