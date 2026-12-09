@@ -23,6 +23,7 @@ export class FakeModel implements TextModel {
 function fakeAnswer(req: TextRequest) {
   const task = /^Task: (.+)$/m.exec(req.prompt)?.[1] ?? "answer";
   if (task === "Ask this book") return fakeAsk(req.prompt);
+  if (task === "Counterpoint") return JSON.stringify(fakeCounterpoint(req.system, req.prompt));
   if (task === "Path from a goal") return JSON.stringify(fakeGoalPath(req.prompt));
   if (task === "Explain it back") return JSON.stringify(fakeExplainBack(req.prompt));
   if (task === "Who and what") return JSON.stringify(fakeXray(req.prompt));
@@ -58,6 +59,22 @@ function fakeAsk(prompt: string) {
   if (!first) return "The passages found in this book do not answer this. (The test AI was given no passages.)";
   const words = first.replace(/\s+/g, " ").split(" ").slice(0, 12).join(" ");
   return `The test AI's answer, from the passages: the book says “${words}…” [1]`;
+}
+
+/** Counterpoint: returns a deterministic critique JSON citing [1] when a related passage exists. */
+function fakeCounterpoint(system: string, prompt: string) {
+  const quote = /<quote>\s*([\s\S]*?)\s*<\/quote>/.exec(prompt)?.[1]?.replace(/\s+/g, " ").trim() ?? "this claim";
+  const short = quote.split(" ").slice(0, 8).join(" ");
+  const hasPassage1 = /<passage n="1"[^>]*>/.test(prompt);
+  const angleMatch = /Reader's reading angle for this specific book[^\n]*\n-\s*(.+)/.exec(system);
+  return {
+    pushback: `Test AI counterpoint on “${short}…”: an opposing reading questions whether this causal link holds outside the author's chosen cases${hasPassage1 ? " [1]" : ""}.`,
+    assumptions: [
+      "The cited evidence generalizes beyond the book's main example.",
+      "No unmeasured confounding factor accounts for the same outcome.",
+    ],
+    angleNote: angleMatch ? `Through your reading angle (${angleMatch[1].trim()}): test how this claim translates to your focus area.` : "",
+  };
 }
 
 /**

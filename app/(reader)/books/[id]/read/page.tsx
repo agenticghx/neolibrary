@@ -15,6 +15,7 @@ import { serverSecret } from "@/lib/secrets";
 import { signFileUrl } from "@/lib/signed-url";
 import { citationsFor, forReader } from "@/lib/library/citations";
 import { figureRedrawsFor } from "@/lib/library/figure-redraws";
+import { getBookAngle } from "@/lib/library/book-angle";
 import { bookPaceDataFor } from "@/lib/library/reading-pace";
 import { studyBadgesFor } from "@/lib/library/study-badges";
 import { Reader } from "./Reader";
@@ -74,7 +75,7 @@ export default async function ReadPage({
   // A whole-book focus lasts days, so "Where were we?" still helps there.
   // M41 R5: a paper's citations, for Aa > Citations (worked out from its stored text; nothing for a book without).
   // M41 R6: its figures redrawn cleanly (sent from the laptop; the owner's, for a paper shared with this reader).
-  const [secret, { rewrittenView }, rawCitations, figures, recall, paceData, studyBadges] = await Promise.all([
+  const [secret, { rewrittenView }, rawCitations, figures, recall, paceData, studyBadges, bookAngle] = await Promise.all([
     serverSecret(db, "file-links"),
     getPreferences(db, user.id),
     book.fileType === "epub" ? citationsFor(db, user.id, book.id) : Promise.resolve(null),
@@ -82,6 +83,7 @@ export default async function ReadPage({
     sitting || isCfi(at) || openPage ? Promise.resolve(null) : whereWereWe(db, user.id, book.id),
     bookPaceDataFor(db, user.id, book.id, book.kind),
     studyBadgesFor(db, user.id, book.id),
+    getBookAngle(db, user.id, book.id),
   ]);
   const fileUrl = signFileUrl(secret, book.fileKey!);
   const citations = rawCitations ? forReader(rawCitations) : null;
@@ -108,6 +110,7 @@ export default async function ReadPage({
       figures={figures}
       paceData={paceData}
       studyBadges={studyBadges}
+      initialBookAngle={bookAngle}
       backHref={backHref}
     />
   );

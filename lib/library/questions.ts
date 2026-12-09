@@ -6,6 +6,7 @@ import type { Db } from "@/lib/db/client";
 import { generations, questionMarks, sections } from "@/lib/db/schema";
 import { getStyles } from "./ai-style";
 import type { Style } from "./levels";
+import { bookAnglePromptContext } from "./book-angle";
 import { bookLine, chapterFor, chapterText, steScore, styleInstruction, type Chapter } from "./prerequisites";
 
 /**
@@ -48,7 +49,9 @@ async function buildRequest(db: Db, ownerId: string, bookId: string, chapter: Ch
   const text = await chapterText(db, bookId, chapter);
   const file = await readPrompt("questions");
   const instruction = await styleInstruction(style);
+  const { promptBlock, cacheTag } = await bookAnglePromptContext(db, ownerId, bookId);
   const { system, user } = splitPrompt(file);
+  const baseSystem = fill(system, { style: instruction.text });
   return {
     ownerId,
     bookId,
@@ -56,9 +59,9 @@ async function buildRequest(db: Db, ownerId: string, bookId: string, chapter: Ch
     kind: "questions",
     options: { style },
     promptName: `questions${instruction.promptSuffix}`,
-    promptHash: sha256(`${file}\n\n${instruction.text}`),
+    promptHash: sha256(cacheTag ? `${file}\n\n${instruction.text}\n\n${cacheTag}` : `${file}\n\n${instruction.text}`),
     input: text,
-    system: fill(system, { style: instruction.text }),
+    system: promptBlock ? `${baseSystem}\n\n${promptBlock}` : baseSystem,
     prompt: fill(user, { book: await bookLine(db, bookId), chapter: chapter.label, text }),
     maxTokens: MAX_TOKENS,
     effort: "medium",

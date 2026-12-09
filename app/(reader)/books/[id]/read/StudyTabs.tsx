@@ -1,5 +1,6 @@
 "use client";
 
+import { BookAngleStrip } from "./StudyAngleContext";
 import styles from "./reader.module.css";
 import own from "./StudyTabs.module.css";
 
@@ -89,6 +90,7 @@ export function StudyHeader({
     <div className={own.header}>
       <p className={styles.panelTitle}>{title}</p>
       <StudyTabs current={current} onPick={onPick} only={only} badges={badges} />
+      {only ? null : <BookAngleStrip />}
     </div>
   );
 }

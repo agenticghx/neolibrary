@@ -9,6 +9,7 @@ import { createAnnotation, listAnnotations, type Annotation } from "./annotation
 import { cut, passagesBlock, type Passage } from "./ask";
 import type { Style } from "./levels";
 import { bookLine, chapterFor, styleInstruction, type Chapter } from "./prerequisites";
+import { bookAnglePromptContext, combinePromptContexts } from "./book-angle";
 import { readerProfilePromptContext } from "./reader-profile";
 
 /**
@@ -149,7 +150,11 @@ export async function buildRequest(
 ): Promise<GenerationRequest> {
   const file = await readPrompt("explain-back");
   const instruction = await styleInstruction(style);
-  const { promptBlock, cacheTag } = await readerProfilePromptContext(db, ownerId);
+  const [profileCtx, angleCtx] = await Promise.all([
+    readerProfilePromptContext(db, ownerId),
+    bookAnglePromptContext(db, ownerId, bookId),
+  ]);
+  const { promptBlock, cacheTag } = combinePromptContexts(profileCtx, angleCtx);
   const { system, user } = splitPrompt(file);
   const block = passagesBlock(passages);
   const safe = summary.replace(/[<>]/g, " ");

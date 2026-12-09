@@ -34,6 +34,7 @@ export function SelectionBar({
   onHighlight,
   onRewrite,
   onAsk,
+  onCounterpoint,
   onVoiceNote,
   onSticker,
   onDrawing,
@@ -50,6 +51,7 @@ export function SelectionBar({
   onHighlight: (color: Color, body: string) => Promise<void>;
   onRewrite: () => void;
   onAsk?: () => void;
+  onCounterpoint?: () => void;
   onVoiceNote: (audio: Blob, durationMs: number) => Promise<void>;
   onSticker: (sticker: Sticker) => Promise<void>;
   onDrawing: (strokes: number[][]) => Promise<void>;
@@ -155,6 +157,11 @@ export function SelectionBar({
           {onAsk ? (
             <button type="button" className={styles.tool} onClick={onAsk}>
               Ask
+            </button>
+          ) : null}
+          {onCounterpoint ? (
+            <button type="button" className={styles.tool} onClick={onCounterpoint}>
+              Counterpoint
             </button>
           ) : null}
           <button
