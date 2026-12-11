@@ -13,6 +13,8 @@
 # Homebrew's node and npm come from ~/.zprofile, which only a login shell reads (first run 2026-11-02: "command not
 # found: npm"). Not an interactive one (`-i`): ~/.zshrc then ran `op completion zsh` (1Password), which waits forever
 # with no terminal (second run). So the job adds ~/.local/bin (where `claude` is) and the token itself.
+# The fetch is tried three times (now, after 1 min, after 5 more): on 2026-12-11 at 02:00 the Mac had just woken and
+# GitHub did not answer ("ssh: connect to host github.com port 22: Undefined error: 0"), so the night's run was lost.
 set -eu
 label=com.neolibrary.overnight-scans
 plist="$HOME/Library/LaunchAgents/$label.plist"
@@ -41,7 +43,7 @@ cat > "$plist" <<PLIST
   <key>ProgramArguments</key>
   <array>
     <string>/bin/zsh</string><string>-lc</string>
-    <string>export PATH="$HOME/.local/bin:\$PATH" NEOLIBRARY_AGENT_TOKEN="\$(security find-generic-password -a "\$USER" -s NEOLIBRARY_AGENT_TOKEN -w)" &amp;&amp; cd "$jobs" &amp;&amp; git fetch -q origin &amp;&amp; git checkout -q --detach origin/main &amp;&amp; { cmp -s package-lock.json .installed-lock || { npm ci --no-audit --no-fund &amp;&amp; cp package-lock.json .installed-lock; }; } &amp;&amp; npx --yes tsx scripts/overnight-scans.ts "$site"</string>
+    <string>export PATH="$HOME/.local/bin:\$PATH" NEOLIBRARY_AGENT_TOKEN="\$(security find-generic-password -a "\$USER" -s NEOLIBRARY_AGENT_TOKEN -w)" &amp;&amp; cd "$jobs" &amp;&amp; { git fetch -q origin || { sleep 60; git fetch -q origin; } || { sleep 300; git fetch -q origin; }; } &amp;&amp; git checkout -q --detach origin/main &amp;&amp; { cmp -s package-lock.json .installed-lock || { npm ci --no-audit --no-fund &amp;&amp; cp package-lock.json .installed-lock; }; } &amp;&amp; npx --yes tsx scripts/overnight-scans.ts "$site"</string>
   </array>
   <key>StartCalendarInterval</key><dict><key>Hour</key><integer>$hour</integer><key>Minute</key><integer>0</integer></dict>
   <key>StandardOutPath</key><string>$HOME/Library/Logs/neolibrary-overnight-scans.log</string>
